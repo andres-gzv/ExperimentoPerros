@@ -1,0 +1,152 @@
+{
+    "1": {
+        "clasificacion": "Setter Gordon",
+        "certeza": 84.2,
+        "estrato": "cw_mw"
+    },
+    "2": {
+        "clasificacion": "Boyero de Berna",
+        "certeza": 76.6,
+        "estrato": "cw_mw"
+    },
+    "3": {
+        "clasificacion": "Rottweiler",
+        "certeza": 53.4,
+        "estrato": "cw_mw"
+    },
+    "4": {
+        "clasificacion": "Pastor Belga Malinois",
+        "certeza": 79.5,
+        "estrato": "cw_mw"
+    },
+    "5": {
+        "clasificacion": "Komondor",
+        "certeza": 48.1,
+        "estrato": "cw_mw"
+    },
+    "6": {
+        "clasificacion": "Cairn Terrier",
+        "certeza": 74.2,
+        "estrato": "cw_mw"
+    },
+    "7": {
+        "clasificacion": "Corgi Galés de Pembroke",
+        "certeza": 65.5,
+        "estrato": "cw_mr"
+    },
+    "8": {
+        "clasificacion": "Antiguo Pastor Inglés",
+        "certeza": 76.9,
+        "estrato": "cw_mr"
+    },
+    "9": {
+        "clasificacion": "Bullmastiff",
+        "certeza": 63.0,
+        "estrato": "cw_mr"
+    },
+    "10": {
+        "clasificacion": "Gran Boyero Suizo",
+        "certeza": 91.4,
+        "estrato": "cw_mr"
+    },
+    "11": {
+        "clasificacion": "Schnauzer Miniatura",
+        "certeza": 82.7,
+        "estrato": "cw_mr"
+    },
+    "12": {
+        "clasificacion": "Labrador Retriever Chocolate",
+        "certeza": 57.3,
+        "estrato": "cw_mr"
+    },
+    "13": {
+        "clasificacion": "Sabueso de San Huberto",
+        "certeza": 84.2,
+        "estrato": "cr_mr"
+    },
+    "14": {
+        "clasificacion": "Blenheim Spaniel",
+        "certeza": 79.8,
+        "estrato": "cr_mr"
+    },
+    "15": {
+        "clasificacion": "Basset Hound",
+        "certeza": 88.3,
+        "estrato": "cr_mr"
+    },
+    "16": {
+        "clasificacion": "Basenji",
+        "certeza": 90.5,
+        "estrato": "cr_mr"
+    },
+    "17": {
+        "clasificacion": "Terrier Australiano",
+        "certeza": 71.0,
+        "estrato": "cr_mr"
+    },
+    "18": {
+        "clasificacion": "Boyero de Appenzell",
+        "certeza": 57.7,
+        "estrato": "cr_mr"
+    },
+    "19": {
+        "clasificacion": "Basenji",
+        "certeza": 82.1,
+        "estrato": "cr_mr"
+    },
+    "20": {
+        "clasificacion": "Clumber Spaniel",
+        "certeza": 44.2,
+        "estrato": "cr_mr"
+    },
+    "21": {
+        "clasificacion": "Basset Hound",
+        "certeza": 58.8,
+        "estrato": "cr_mr"
+    },
+    "22": {
+        "clasificacion": "Chihuahua",
+        "certeza": 89.5,
+        "estrato": "cr_mr"
+    },
+    "23": {
+        "clasificacion": "Airedale Terrier",
+        "certeza": 78.3,
+        "estrato": "cr_mr"
+    },
+    "24": {
+        "clasificacion": "American Staffordshire Terrier",
+        "certeza": 45.0,
+        "estrato": "cr_mr"
+    },
+    "25": {
+        "clasificacion": "Cocker Spaniel",
+        "certeza": 76.4,
+        "estrato": "cr_mw"
+    },
+    "26": {
+        "clasificacion": "Affenpinscher",
+        "certeza": 75.8,
+        "estrato": "cr_mw"
+    },
+    "27": {
+        "clasificacion": "Dhole",
+        "certeza": 88.4,
+        "estrato": "cr_mw"
+    },
+    "28": {
+        "clasificacion": "Blenheim Spaniel",
+        "certeza": 69.2,
+        "estrato": "cr_mw"
+    },
+    "29": {
+        "clasificacion": "Cairn Terrier",
+        "certeza": 71.1,
+        "estrato": "cr_mw"
+    },
+    "30": {
+        "clasificacion": "Basenji",
+        "certeza": 80.0,
+        "estrato": "cr_mw"
+    }
+}

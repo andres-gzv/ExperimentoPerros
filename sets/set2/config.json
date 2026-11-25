@@ -1,0 +1,152 @@
+{
+  "1": {
+    "clasificacion": "Boston Terrier",
+    "certeza": 63.4,
+    "estrato": "cw_mw"
+  },
+  "2": {
+    "clasificacion": "Shiba Inu",
+    "certeza": 91.2,
+    "estrato": "cw_mw"
+  },
+  "3": {
+    "clasificacion": "Bullmastiff",
+    "certeza": 68.7,
+    "estrato": "cw_mw"
+  },
+  "4": {
+    "clasificacion": "Poodle",
+    "certeza": 52.1,
+    "estrato": "cw_mw"
+  },
+  "5": {
+    "clasificacion": "Mastín Inglés",
+    "certeza": 44.7,
+    "estrato": "cw_mw"
+  },
+  "6": {
+    "clasificacion": "Basset Hound",
+    "certeza": 84.0,
+    "estrato": "cw_mw"
+  },
+  "7": {
+    "clasificacion": "Labrador Retriever Amarillo",
+    "certeza": 89.1,
+    "estrato": "cw_mr"
+  },
+  "8": {
+    "clasificacion": "Pastor Alemán",
+    "certeza": 57.8,
+    "estrato": "cw_mr"
+  },
+  "9": {
+    "clasificacion": "Samoyedo",
+    "certeza": 75.6,
+    "estrato": "cw_mr"
+  },
+  "10": {
+    "clasificacion": "Blenheim Spaniel",
+    "certeza": 66.7,
+    "estrato": "cw_mr"
+  },
+  "11": {
+    "clasificacion": "Perro Salchicha",
+    "certeza": 69.1,
+    "estrato": "cw_mr"
+  },
+  "12": {
+    "clasificacion": "Galgo Español",
+    "certeza": 73.2,
+    "estrato": "cw_mr"
+  },
+  "13": {
+    "clasificacion": "Border Collie",
+    "certeza": 66.6,
+    "estrato": "cr_mr"
+  },
+  "14": {
+    "clasificacion": "Airedale Terrier",
+    "certeza": 76.8,
+    "estrato": "cr_mr"
+  },
+  "15": {
+    "clasificacion": "Boyero de Flandes",
+    "certeza": 88.6,
+    "estrato": "cr_mr"
+  },
+  "16": {
+    "clasificacion": "Borzoi",
+    "certeza": 80.4,
+    "estrato": "cr_mr"
+  },
+  "17": {
+    "clasificacion": "Coonhound Negro y Fuego",
+    "certeza": 70.8,
+    "estrato": "cr_mr"
+  },
+  "18": {
+    "clasificacion": "Affenpinscher",
+    "certeza": 68.9,
+    "estrato": "cr_mr"
+  },
+  "19": {
+    "clasificacion": "Retriever de Chesapeake",
+    "certeza": 81.5,
+    "estrato": "cr_mr"
+  },
+  "20": {
+    "clasificacion": "Boyero de Berna",
+    "certeza": 37.8,
+    "estrato": "cr_mr"
+  },
+  "21": {
+    "clasificacion": "Border Collie",
+    "certeza": 59.4,
+    "estrato": "cr_mr"
+  },
+  "22": {
+    "clasificacion": "Affenpinscher",
+    "certeza": 80.2,
+    "estrato": "cr_mr"
+  },
+  "23": {
+    "clasificacion": "Corgi Galés de Cardigan",
+    "certeza": 68.7,
+    "estrato": "cr_mr"
+  },
+  "24": {
+    "clasificacion": "Beagle",
+    "certeza": 73.4,
+    "estrato": "cr_mr"
+  },
+  "25": {
+    "clasificacion": "Beagle",
+    "certeza": 63.7,
+    "estrato": "cr_mw"
+  },
+  "26": {
+    "clasificacion": "Beagle",
+    "certeza": 84.4,
+    "estrato": "cr_mw"
+  },
+  "27": {
+    "clasificacion": "Sabueso de San Huberto",
+    "certeza": 63.9,
+    "estrato": "cr_mw"
+  },
+  "28": {
+    "clasificacion": "American Staffordshire Terrier",
+    "certeza": 61.6,
+    "estrato": "cr_mw"
+  },
+  "29": {
+    "clasificacion": "Galgo Afgano",
+    "certeza": 90.8,
+    "estrato": "cr_mw"
+  },
+  "30": {
+    "clasificacion": "Boyero de Berna",
+    "certeza": 70.2,
+    "estrato": "cr_mw"
+  }
+}
