@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Header } from './components/Header';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import { ConsentScreen } from './components/ConsentScreen';
@@ -25,19 +25,49 @@ import {
 } from './services/supabase';
 import { loadSetConfig } from './services/setLoader';
 import { logBlockDataToConsole, logSurveyDataToConsole } from './utils/debugLogger';
+import { 
+  loadSession, 
+  saveSession, 
+  clearAllSessionData 
+} from './utils/sessionPersistence';
 
 export const App: React.FC = () => {
-  const [step, setStep] = useState<AppStep>('welcome');
+  // Inicializar estado reanudando sesión guardada si existe y no estaba terminada
+  const [step, setStep] = useState<AppStep>(() => {
+    const saved = loadSession();
+    return saved?.step && saved.step !== 'finished' ? saved.step : 'welcome';
+  });
   const [isLoading, setIsLoading] = useState(false);
 
   // Datos de la sesión del experimento
-  const [experimentId, setExperimentId] = useState<string>('');
-  const [block1Condition, setBlock1Condition] = useState<ConditionId | null>(null);
-  const [block2Condition, setBlock2Condition] = useState<ConditionId | null>(null);
+  const [experimentId, setExperimentId] = useState<string>(() => {
+    const saved = loadSession();
+    return saved?.experimentId || '';
+  });
+  const [block1Condition, setBlock1Condition] = useState<ConditionId | null>(() => {
+    const saved = loadSession();
+    return saved?.block1Condition || null;
+  });
+  const [block2Condition, setBlock2Condition] = useState<ConditionId | null>(() => {
+    const saved = loadSession();
+    return saved?.block2Condition || null;
+  });
 
   // Ítems cargados para cada bloque
-  const [block1Items, setBlock1Items] = useState<ImageItemConfig[]>([]);
-  const [block2Items, setBlock2Items] = useState<ImageItemConfig[]>([]);
+  const [block1Items, setBlock1Items] = useState<ImageItemConfig[]>(() => {
+    const saved = loadSession();
+    return saved?.block1Items || [];
+  });
+  const [block2Items, setBlock2Items] = useState<ImageItemConfig[]>(() => {
+    const saved = loadSession();
+    return saved?.block2Items || [];
+  });
+
+  // Aviso visual temporal si la sesión fue reanudada
+  const [resumedBanner, setResumedBanner] = useState<boolean>(() => {
+    const saved = loadSession();
+    return !!(saved && saved.step !== 'welcome' && saved.step !== 'finished');
+  });
 
   // Función auxiliar para parsear condición
   const parseCondition = (cond: ConditionId): { setId: 1 | 2; hasMap: boolean } => {
@@ -60,8 +90,62 @@ export const App: React.FC = () => {
     }
   };
 
+  // Guardar automáticamente el estado de la sesión ante cualquier cambio
+  useEffect(() => {
+    if (step === 'welcome' || step === 'finished') {
+      clearAllSessionData();
+    } else {
+      saveSession({
+        step,
+        experimentId,
+        block1Condition,
+        block2Condition,
+        block1Items,
+        block2Items
+      });
+    }
+  }, [step, experimentId, block1Condition, block2Condition, block1Items, block2Items]);
+
+  // Si se reanudó la sesión y faltaban ítems en memoria, cargarlos según la condición
+  useEffect(() => {
+    const restoreItemsIfNeeded = async () => {
+      if (block1Condition && block1Items.length === 0) {
+        const { setId } = parseCondition(block1Condition);
+        const items = await loadSetConfig(setId);
+        setBlock1Items(items);
+      }
+      if (block2Condition && block2Items.length === 0) {
+        const { setId } = parseCondition(block2Condition);
+        const items = await loadSetConfig(setId);
+        setBlock2Items(items);
+      }
+    };
+    restoreItemsIfNeeded();
+  }, [block1Condition, block2Condition, block1Items.length, block2Items.length]);
+
+  // Advertencia al usuario antes de cerrar o recargar la pestaña en medio del experimento
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (step !== 'welcome' && step !== 'finished') {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [step]);
+
+  // Auto-ocultar aviso de sesión recuperada tras 4 segundos
+  useEffect(() => {
+    if (resumedBanner) {
+      const timer = setTimeout(() => setResumedBanner(false), 4000);
+      return () => clearTimeout(timer);
+    }
+  }, [resumedBanner]);
+
   // 1. De Welcome a Consent
   const handleEnter = () => {
+    clearAllSessionData();
     setStep('consent');
   };
 
@@ -185,6 +269,19 @@ export const App: React.FC = () => {
   return (
     <div className={`min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors selection:bg-blue-100 dark:selection:bg-blue-900 ${isEvaluating ? 'h-screen overflow-hidden' : ''}`}>
       <Header />
+
+      {resumedBanner && (
+        <div className="fixed top-14 right-4 z-50 bg-blue-600/95 backdrop-blur-xs text-white text-xs px-3.5 py-2 rounded-lg shadow-lg flex items-center gap-2 border border-blue-400/30">
+          <span>🔄 Sesión reanudada en el punto donde quedaste.</span>
+          <button 
+            onClick={() => setResumedBanner(false)}
+            className="ml-1 text-white/80 hover:text-white text-sm font-bold"
+            title="Cerrar aviso"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       <main className={`flex-1 flex flex-col ${isEvaluating ? 'p-1 sm:p-2 min-h-0 overflow-hidden' : 'justify-center py-6'}`}>
         {step === 'welcome' && (

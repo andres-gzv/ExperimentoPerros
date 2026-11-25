@@ -1,6 +1,7 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { ArrowRight, ArrowLeft, ClipboardList, CheckCircle2, AlertCircle } from 'lucide-react';
 import { RawTlxSurveyData, ConditionId } from '../types';
+import { loadSurveyProgress, saveSurveyProgress, clearSurveyProgress } from '../utils/sessionPersistence';
 
 interface Props {
   type: 'intermediate' | 'final';
@@ -78,9 +79,16 @@ export const SurveyScreen: React.FC<Props> = ({
   const isIntermediate = type === 'intermediate';
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const [section, setSection] = useState<1 | 2>(1);
-  const [answers, setAnswers] = useState<Partial<Record<QuestionDef['id'], number>>>({});
-  const [comments, setComments] = useState('');
+  // Cargar progreso previo guardado si existe
+  const [savedSurvey] = useState(() => loadSurveyProgress(type));
+  const [section, setSection] = useState<1 | 2>(() => savedSurvey?.section || 1);
+  const [answers, setAnswers] = useState<Partial<Record<QuestionDef['id'], number>>>(() => savedSurvey?.answers || {});
+  const [comments, setComments] = useState<string>(() => savedSurvey?.comments || '');
+
+  // Guardar respuestas parciales automáticamente
+  useEffect(() => {
+    saveSurveyProgress(type, section, answers as Record<string, number>, comments);
+  }, [type, section, answers, comments]);
 
   const isSection1Complete = SECTION_1_QUESTIONS.every(q => answers[q.id] !== undefined);
   const isSection2Complete = SECTION_2_QUESTIONS.every(q => answers[q.id] !== undefined);
@@ -113,6 +121,9 @@ export const SurveyScreen: React.FC<Props> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!isSection1Complete || !isSection2Complete) return;
+
+    // Limpiar progreso guardado de la encuesta al enviar
+    clearSurveyProgress(type);
 
     const m = answers.demanda_mental!;
     const f = answers.demanda_fisica!;

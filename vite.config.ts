@@ -82,6 +82,18 @@ function serveSetsAndReferences(): Plugin {
 
         next();
       });
+    },
+    closeBundle() {
+      const distDir = path.resolve(process.cwd(), 'dist');
+      if (fs.existsSync(distDir)) {
+        const copyFolder = (srcDir: string, destDir: string) => {
+          if (fs.existsSync(srcDir)) {
+            fs.cpSync(srcDir, destDir, { recursive: true });
+          }
+        };
+        copyFolder(path.resolve(process.cwd(), 'sets'), path.resolve(distDir, 'sets'));
+        copyFolder(path.resolve(process.cwd(), 'referencias'), path.resolve(distDir, 'referencias'));
+      }
     }
   };
 }
