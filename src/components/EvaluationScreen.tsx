@@ -237,6 +237,16 @@ export const EvaluationScreen: React.FC<Props> = ({
               src={currentItem.refUrl}
               alt={`Referencia ${currentItem.clasificacion}`}
               className="w-full h-full object-contain"
+              onError={(e) => {
+                const target = e.currentTarget;
+                if (target.dataset.triedFallback) return;
+                target.dataset.triedFallback = 'true';
+                if (target.src.endsWith('.jpg')) {
+                  target.src = target.src.replace(/\.jpg$/, '.png');
+                } else if (target.src.endsWith('.png')) {
+                  target.src = target.src.replace(/\.png$/, '.jpg');
+                }
+              }}
             />
           </div>
         </div>

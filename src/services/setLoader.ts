@@ -20,6 +20,24 @@ const SAMPLE_BREEDS = [
 
 const VALID_STRATA: Stratum[] = ['cr_mr', 'cr_mw', 'cw_mr', 'cw_mw'];
 
+const PNG_REFERENCE_BREEDS = new Set([
+  'Affenpinscher',
+  'Blenheim Spaniel',
+  'Cairn Terrier',
+  'Cocker Spaniel',
+  'Dhole',
+  'Sabueso de San Huberto'
+]);
+
+/**
+ * Retorna la URL de la imagen de referencia para una raza dada
+ */
+export function getReferenceImageUrl(clasificacion: string): string {
+  const breedName = clasificacion.trim();
+  const ext = PNG_REFERENCE_BREEDS.has(breedName) ? 'png' : 'jpg';
+  return `/referencias/${encodeURI(breedName)}.${ext}`;
+}
+
 /**
  * Mezcla un array aleatoriamente (Fisher-Yates)
  */
@@ -41,22 +59,22 @@ export async function loadSetConfig(setId: 1 | 2): Promise<ImageItemConfig[]> {
   let rawData: any = null;
 
   try {
-    const res = await fetch(`/api/config/${setId}`);
+    const res = await fetch(`/sets/set${setId}/config.json`);
     if (res.ok) {
       rawData = await res.json();
     }
   } catch (err) {
-    console.warn(`No se pudo cargar config vía API para set ${setId}, intentando archivo estático...`, err);
+    console.warn(`No se pudo cargar /sets/set${setId}/config.json:`, err);
   }
 
   if (!rawData) {
     try {
-      const res = await fetch(`/sets/set${setId}/config.json`);
+      const res = await fetch(`/api/config/${setId}`);
       if (res.ok) {
         rawData = await res.json();
       }
-    } catch (err) {
-      console.warn(`No se pudo cargar /sets/set${setId}/config.json:`, err);
+    } catch {
+      // Ignorar si no está en entorno local con API
     }
   }
 
@@ -83,9 +101,9 @@ export async function loadSetConfig(setId: 1 | 2): Promise<ImageItemConfig[]> {
           clasificacion,
           certeza,
           estrato,
-          imageUrl: `/sets/set${setId}/imagenes/${id}`,
-          mapUrl: `/sets/set${setId}/mapas/${id}`,
-          refUrl: `/referencias/${clasificacion}`
+          imageUrl: `/sets/set${setId}/imagenes/${id}.jpg`,
+          mapUrl: `/sets/set${setId}/mapas/${id}.jpg`,
+          refUrl: getReferenceImageUrl(clasificacion)
         });
       }
     } else if (Array.isArray(rawData)) {
@@ -104,9 +122,9 @@ export async function loadSetConfig(setId: 1 | 2): Promise<ImageItemConfig[]> {
           clasificacion,
           certeza,
           estrato,
-          imageUrl: `/sets/set${setId}/imagenes/${id}`,
-          mapUrl: `/sets/set${setId}/mapas/${id}`,
-          refUrl: `/referencias/${clasificacion}`
+          imageUrl: `/sets/set${setId}/imagenes/${id}.jpg`,
+          mapUrl: `/sets/set${setId}/mapas/${id}.jpg`,
+          refUrl: getReferenceImageUrl(clasificacion)
         });
       });
     }
@@ -132,9 +150,9 @@ export async function loadSetConfig(setId: 1 | 2): Promise<ImageItemConfig[]> {
         clasificacion: breed,
         certeza,
         estrato,
-        imageUrl: `/sets/set${setId}/imagenes/${id}`,
-        mapUrl: `/sets/set${setId}/mapas/${id}`,
-        refUrl: `/referencias/${breed}`
+        imageUrl: `/sets/set${setId}/imagenes/${id}.jpg`,
+        mapUrl: `/sets/set${setId}/mapas/${id}.jpg`,
+        refUrl: getReferenceImageUrl(breed)
       });
     }
   }
