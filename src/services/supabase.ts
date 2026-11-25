@@ -194,6 +194,8 @@ export interface CompleteExperimentPayload {
   block2Result: BlockResultData;
   survey1Result: RawTlxSurveyData;
   survey2Result: RawTlxSurveyData;
+  es_legitimo?: boolean;
+  motivo_ilegitimo?: string | null;
 }
 
 /**
@@ -215,6 +217,20 @@ export async function saveCompleteExperimentSession(payload: CompleteExperimentP
     survey2Result
   } = payload;
 
+  // Evaluar legitimidad global del experimento
+  const b1Legitimo = block1Result.es_legitimo !== false;
+  const b2Legitimo = block2Result.es_legitimo !== false;
+  const esLegitimoGlobal = b1Legitimo && b2Legitimo;
+
+  const motivos: string[] = [];
+  if (!b1Legitimo && block1Result.motivo_ilegitimo) {
+    motivos.push(`Bloque 1: ${block1Result.motivo_ilegitimo}`);
+  }
+  if (!b2Legitimo && block2Result.motivo_ilegitimo) {
+    motivos.push(`Bloque 2: ${block2Result.motivo_ilegitimo}`);
+  }
+  const motivoGlobal = motivos.length > 0 ? motivos.join(' | ') : null;
+
   // Respaldos de seguridad en consola para auditoría científica
   logBlockDataToConsole(experimentId, block1Result);
   logSurveyDataToConsole(experimentId, survey1Result);
@@ -229,6 +245,8 @@ export async function saveCompleteExperimentSession(payload: CompleteExperimentP
       academic_level: academicLevel,
       ai_experience: aiExperience,
       completed: true,
+      es_legitimo: esLegitimoGlobal,
+      motivo_ilegitimo: motivoGlobal,
       created_at: new Date().toISOString(),
       completed_at: new Date().toISOString(),
       block1: block1Result,
@@ -245,7 +263,7 @@ export async function saveCompleteExperimentSession(payload: CompleteExperimentP
 
   try {
     await withRetry(async () => {
-      // 1. Insertar experimento completado
+      // 1. Insertar experimento completado con flags de calidad
       const { error: expError } = await supabase
         .from('experiments')
         .insert({
@@ -253,7 +271,9 @@ export async function saveCompleteExperimentSession(payload: CompleteExperimentP
           academic_level: academicLevel,
           ai_experience: aiExperience,
           completed: true,
-          completed_at: new Date().toISOString()
+          completed_at: new Date().toISOString(),
+          es_legitimo: esLegitimoGlobal,
+          motivo_ilegitimo: motivoGlobal
         });
 
       if (expError) throw expError;
@@ -275,7 +295,9 @@ export async function saveCompleteExperimentSession(payload: CompleteExperimentP
           sensibilidad: block1Result.metrics.sensibilidad,
           especificidad: block1Result.metrics.especificidad,
           exactitud_solo_clase: block1Result.metrics.exactitud_solo_clase,
-          mediana_latencia_ms: block1Result.metrics.mediana_latencia_ms
+          mediana_latencia_ms: block1Result.metrics.mediana_latencia_ms,
+          es_legitimo: b1Legitimo,
+          motivo_ilegitimo: block1Result.motivo_ilegitimo || null
         });
 
       if (b1Error) throw b1Error;
@@ -324,7 +346,9 @@ export async function saveCompleteExperimentSession(payload: CompleteExperimentP
           sensibilidad: block2Result.metrics.sensibilidad,
           especificidad: block2Result.metrics.especificidad,
           exactitud_solo_clase: block2Result.metrics.exactitud_solo_clase,
-          mediana_latencia_ms: block2Result.metrics.mediana_latencia_ms
+          mediana_latencia_ms: block2Result.metrics.mediana_latencia_ms,
+          es_legitimo: b2Legitimo,
+          motivo_ilegitimo: block2Result.motivo_ilegitimo || null
         });
 
       if (b2Error) throw b2Error;

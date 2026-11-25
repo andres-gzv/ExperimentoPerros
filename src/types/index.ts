@@ -70,6 +70,8 @@ export interface BlockResultData {
   total_time_ms: number;
   metrics: BlockMetrics;
   items: ItemResponse[];
+  es_legitimo?: boolean;
+  motivo_ilegitimo?: string | null;
 }
 
 export interface ExperimentSession {

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Check, X, Eye, Flame, BookImage, Percent, Award } from 'lucide-react';
 import { ImageItemConfig, ItemResponse, BlockResultData, ConditionId } from '../types';
-import { calculateMetrics } from '../utils/metrics';
+import { calculateMetrics, evaluateBlockQuality } from '../utils/metrics';
 import { logBlockDataToConsole } from '../utils/debugLogger';
 import { preloadUpcomingItems } from '../utils/imagePreloader';
 
@@ -33,9 +33,18 @@ export const EvaluationScreen: React.FC<Props> = ({
   // Cronómetro oculto por ítem (ms)
   const itemStartTimeRef = useRef<number>(performance.now());
 
-  // Reset cronómetro de ítem cuando cambia la imagen
+  // Control para evitar doble envío o spam de teclas
+  const isSubmittingRef = useRef<boolean>(false);
+  const pressedKeysRef = useRef<Set<string>>(new Set());
+
+  // Tiempo mínimo en milisegundos que debe estar visible una imagen antes de permitir responder (350ms)
+  // Previene saltos accidentales inmediatos y obliga al usuario a observar cada ítem
+  const MIN_DECISION_DELAY_MS = 350;
+
+  // Reset cronómetro y seguros de ítem cuando cambia la imagen
   useEffect(() => {
     itemStartTimeRef.current = performance.now();
+    isSubmittingRef.current = false;
   }, [currentIndex]);
 
   // Mantener un buffer de 3 corridas precargadas en caché para evitar demoras
@@ -46,10 +55,17 @@ export const EvaluationScreen: React.FC<Props> = ({
   const currentItem = items[currentIndex];
 
   const handleDecision = (decision: 'Aceptar' | 'Rechazar') => {
-    if (!currentItem || isFinishing) return;
+    if (isSubmittingRef.current || !currentItem || isFinishing) return;
 
     const now = performance.now();
     const latency_ms = Math.round(now - itemStartTimeRef.current);
+
+    // Si intenta responder antes del umbral mínimo de 350ms, ignorar la acción
+    if (latency_ms < MIN_DECISION_DELAY_MS) {
+      return;
+    }
+
+    isSubmittingRef.current = true;
 
     // cr_mr es el único estrato que se espera ser aceptado
     const is_correct = currentItem.estrato === 'cr_mr'
@@ -78,6 +94,7 @@ export const EvaluationScreen: React.FC<Props> = ({
       // Bloque finalizado
       setIsFinishing(true);
       const metrics = calculateMetrics(nextResponses);
+      const quality = evaluateBlockQuality(nextResponses);
 
       const blockResult: BlockResultData = {
         block_number: blockNumber,
@@ -86,7 +103,9 @@ export const EvaluationScreen: React.FC<Props> = ({
         condition_id: conditionId,
         total_time_ms,
         metrics,
-        items: nextResponses
+        items: nextResponses,
+        es_legitimo: quality.es_legitimo,
+        motivo_ilegitimo: quality.motivo_ilegitimo
       };
 
       // Imprimir de inmediato los datos del bloque en consola
@@ -96,19 +115,55 @@ export const EvaluationScreen: React.FC<Props> = ({
     }
   };
 
-  // Atajos de teclado opcionales (A para Aceptar, R para Rechazar)
+  // Atajos de teclado (A para Aceptar, R para Rechazar)
+  // Bloquea estrictamente repetición automática (e.repeat) y exige soltar la tecla antes de volver a presionar
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (e.key === 'a' || e.key === 'A') {
+
+      const key = e.key.toLowerCase();
+      if (key !== 'a' && key !== 'r') return;
+
+      // 1. Bloquear repetición automática por mantener presionada la tecla
+      if (e.repeat) {
+        e.preventDefault();
+        return;
+      }
+
+      // 2. Bloquear si la tecla ya estaba presionada y no ha sido liberada (keyup)
+      if (pressedKeysRef.current.has(key)) {
+        e.preventDefault();
+        return;
+      }
+
+      pressedKeysRef.current.add(key);
+
+      if (key === 'a') {
         handleDecision('Aceptar');
-      } else if (e.key === 'r' || e.key === 'R') {
+      } else if (key === 'r') {
         handleDecision('Rechazar');
       }
     };
 
+    const handleKeyUp = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      pressedKeysRef.current.delete(key);
+    };
+
+    const handleBlur = () => {
+      pressedKeysRef.current.clear();
+      isSubmittingRef.current = false;
+    };
+
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('blur', handleBlur);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('blur', handleBlur);
+    };
   }, [currentIndex, currentItem, responses, isFinishing]);
 
   if (!currentItem || isFinishing || isSaving) {

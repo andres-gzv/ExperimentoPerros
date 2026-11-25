@@ -25,8 +25,14 @@ CREATE TABLE IF NOT EXISTS experiments (
   academic_level TEXT NOT NULL,
   ai_experience TEXT NOT NULL,
   completed BOOLEAN DEFAULT FALSE,
-  completed_at TIMESTAMPTZ
+  completed_at TIMESTAMPTZ,
+  es_legitimo BOOLEAN DEFAULT TRUE,
+  motivo_ilegitimo TEXT
 );
+
+-- Migración segura para columnas de auditoría/calidad en experiments
+ALTER TABLE experiments ADD COLUMN IF NOT EXISTS es_legitimo BOOLEAN DEFAULT TRUE;
+ALTER TABLE experiments ADD COLUMN IF NOT EXISTS motivo_ilegitimo TEXT;
 
 -- 3. Tabla de resultados de bloques y métricas calculadas
 CREATE TABLE IF NOT EXISTS block_results (
@@ -43,8 +49,14 @@ CREATE TABLE IF NOT EXISTS block_results (
   especificidad NUMERIC(5,2) NOT NULL,
   exactitud_solo_clase NUMERIC(5,2) NOT NULL,
   mediana_latencia_ms NUMERIC(10,2) NOT NULL,
+  es_legitimo BOOLEAN DEFAULT TRUE,
+  motivo_ilegitimo TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+-- Migración segura para columnas de auditoría/calidad en block_results
+ALTER TABLE block_results ADD COLUMN IF NOT EXISTS es_legitimo BOOLEAN DEFAULT TRUE;
+ALTER TABLE block_results ADD COLUMN IF NOT EXISTS motivo_ilegitimo TEXT;
 
 -- Si la tabla ya existía previamente con columnas TLX, removerlas (TLX se almacena únicamente en survey_responses)
 ALTER TABLE block_results DROP COLUMN IF EXISTS raw_tlx_score;
@@ -235,6 +247,8 @@ SELECT
   e.academic_level,
   e.ai_experience,
   e.completed,
+  e.es_legitimo AS exp_es_legitimo,
+  e.motivo_ilegitimo AS exp_motivo_ilegitimo,
   b.block_number,
   b.set_id,
   b.has_map,
@@ -245,7 +259,9 @@ SELECT
   b.sensibilidad,
   b.especificidad,
   b.exactitud_solo_clase,
-  b.mediana_latencia_ms
+  b.mediana_latencia_ms,
+  b.es_legitimo AS bloque_es_legitimo,
+  b.motivo_ilegitimo AS bloque_motivo_ilegitimo
 FROM experiments e
 LEFT JOIN block_results b ON e.id = b.experiment_id
 ORDER BY e.created_at DESC, b.block_number ASC;

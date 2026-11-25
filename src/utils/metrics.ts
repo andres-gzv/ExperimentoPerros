@@ -90,3 +90,85 @@ export function calculateMetrics(items: ItemResponse[]): BlockMetrics {
     mediana_latencia_ms
   };
 }
+
+export interface QualityEvaluation {
+  es_legitimo: boolean;
+  motivo_ilegitimo: string | null;
+}
+
+/**
+ * Evalúa la legitimidad de las respuestas de un bloque para auditoría científica:
+ * - Detecta respuestas sobrehumanas/speedrunning (mediana < 700ms o más de 50% < 500ms).
+ * - Detecta monotonía extrema (>= 90% de la misma opción en el bloque, ej. 27/30).
+ * - Detecta rachas artificiales (>= 18 respuestas seguidas de la misma opción).
+ * Permite respuestas rápidas esporádicas o rachas naturales razonables sin penalizarlas.
+ */
+export function evaluateBlockQuality(items: ItemResponse[]): QualityEvaluation {
+  if (!items || items.length === 0) {
+    return { es_legitimo: true, motivo_ilegitimo: null };
+  }
+
+  const reasons: string[] = [];
+  const total = items.length;
+
+  // 1. Análisis de latencia / velocidad
+  const latencies = items.map(i => i.latency_ms).sort((a, b) => a - b);
+  const mid = Math.floor(latencies.length / 2);
+  const medianLatency = latencies.length % 2 !== 0
+    ? latencies[mid]
+    : (latencies[mid - 1] + latencies[mid]) / 2;
+
+  const ultraFastCount = items.filter(i => i.latency_ms < 500).length;
+
+  // Mediana menor a 700ms en 30 imágenes con clasificación y mapa es inverosímil para evaluación humana consciente
+  if (medianLatency < 700) {
+    reasons.push(`Mediana de latencia anormalmente baja (${Math.round(medianLatency)}ms)`);
+  } else if (ultraFastCount >= Math.round(total * 0.5)) {
+    reasons.push(`Exceso de respuestas ultra-rápidas (${ultraFastCount}/${total} < 500ms)`);
+  }
+
+  // 2. Análisis de respuestas monótonas / straight-lining
+  const acceptCount = items.filter(i => i.decision === 'Aceptar').length;
+  const rejectCount = total - acceptCount;
+  const maxOptionCount = Math.max(acceptCount, rejectCount);
+  const dominantOption = acceptCount >= rejectCount ? 'Aceptar' : 'Rechazar';
+
+  if (total >= 20 && maxOptionCount >= Math.round(total * 0.90)) {
+    reasons.push(`Respuestas hiper-repetitivas (${maxOptionCount}/${total} "${dominantOption}")`);
+  }
+
+  // 3. Racha consecutiva más larga de la misma opción
+  let maxStreak = 0;
+  let currentStreak = 0;
+  let lastDecision: string | null = null;
+  let streakOption = '';
+
+  for (const item of items) {
+    if (item.decision === lastDecision) {
+      currentStreak++;
+    } else {
+      currentStreak = 1;
+      lastDecision = item.decision;
+    }
+    if (currentStreak > maxStreak) {
+      maxStreak = currentStreak;
+      streakOption = item.decision;
+    }
+  }
+
+  if (total >= 20 && maxStreak >= 18) {
+    reasons.push(`Racha monótona prolongada (${maxStreak} "${streakOption}" consecutivas)`);
+  }
+
+  if (reasons.length > 0) {
+    return {
+      es_legitimo: false,
+      motivo_ilegitimo: reasons.join('; ')
+    };
+  }
+
+  return {
+    es_legitimo: true,
+    motivo_ilegitimo: null
+  };
+}
