@@ -30,6 +30,7 @@ import {
   saveSession, 
   clearAllSessionData 
 } from './utils/sessionPersistence';
+import { preloadUpcomingItems } from './utils/imagePreloader';
 
 export const App: React.FC = () => {
   // Inicializar estado reanudando sesión guardada si existe y no estaba terminada
@@ -110,14 +111,16 @@ export const App: React.FC = () => {
   useEffect(() => {
     const restoreItemsIfNeeded = async () => {
       if (block1Condition && block1Items.length === 0) {
-        const { setId } = parseCondition(block1Condition);
+        const { setId, hasMap } = parseCondition(block1Condition);
         const items = await loadSetConfig(setId);
         setBlock1Items(items);
+        preloadUpcomingItems(items, 0, 4, hasMap);
       }
       if (block2Condition && block2Items.length === 0) {
-        const { setId } = parseCondition(block2Condition);
+        const { setId, hasMap } = parseCondition(block2Condition);
         const items = await loadSetConfig(setId);
         setBlock2Items(items);
+        preloadUpcomingItems(items, 0, 4, hasMap);
       }
     };
     restoreItemsIfNeeded();
@@ -172,10 +175,11 @@ export const App: React.FC = () => {
       const expId = await createExperiment(academicLevel, aiExperience);
       setExperimentId(expId);
 
-      // 3. Cargar ítems para el bloque 1
-      const { setId } = parseCondition(chosenCond1);
+      // 3. Cargar ítems para el bloque 1 y precargar primeras imágenes
+      const { setId, hasMap } = parseCondition(chosenCond1);
       const items = await loadSetConfig(setId);
       setBlock1Items(items);
+      preloadUpcomingItems(items, 0, 4, hasMap);
 
       setStep('block1_intro');
     } catch (err) {
@@ -214,9 +218,10 @@ export const App: React.FC = () => {
       await saveSurveyResponse(experimentId, 'intermediate', responses);
 
       if (block2Condition) {
-        const { setId } = parseCondition(block2Condition);
+        const { setId, hasMap } = parseCondition(block2Condition);
         const items = await loadSetConfig(setId);
         setBlock2Items(items);
+        preloadUpcomingItems(items, 0, 4, hasMap);
         setStep('block2_intro');
       }
     } catch (err) {

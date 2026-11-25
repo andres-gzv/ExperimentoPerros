@@ -4,6 +4,7 @@ import { ImageItemConfig, ItemResponse, BlockResultData, ConditionId } from '../
 import { calculateMetrics } from '../utils/metrics';
 import { logBlockDataToConsole } from '../utils/debugLogger';
 import { loadBlockProgress, saveBlockProgress, clearBlockProgress } from '../utils/sessionPersistence';
+import { preloadUpcomingItems } from '../utils/imagePreloader';
 
 interface Props {
   blockNumber: 1 | 2;
@@ -46,6 +47,11 @@ export const EvaluationScreen: React.FC<Props> = ({
   useEffect(() => {
     itemStartTimeRef.current = performance.now();
   }, [currentIndex]);
+
+  // Mantener un buffer de 3 corridas precargadas en caché para evitar demoras
+  useEffect(() => {
+    preloadUpcomingItems(items, currentIndex, 4, hasMap);
+  }, [currentIndex, items, hasMap]);
 
   const currentItem = items[currentIndex];
 
@@ -196,6 +202,8 @@ export const EvaluationScreen: React.FC<Props> = ({
               src={currentItem.imageUrl}
               alt="Imagen original"
               className="w-full h-full object-contain"
+              loading="eager"
+              decoding="async"
             />
           </div>
         </div>
@@ -214,6 +222,8 @@ export const EvaluationScreen: React.FC<Props> = ({
                 src={currentItem.mapUrl}
                 alt="Mapa de atención"
                 className="w-full h-full object-contain"
+                loading="eager"
+                decoding="async"
               />
             </div>
           </div>
@@ -237,6 +247,8 @@ export const EvaluationScreen: React.FC<Props> = ({
               src={currentItem.refUrl}
               alt={`Referencia ${currentItem.clasificacion}`}
               className="w-full h-full object-contain"
+              loading="eager"
+              decoding="async"
               onError={(e) => {
                 const target = e.currentTarget;
                 if (target.dataset.triedFallback) return;
