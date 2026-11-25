@@ -43,14 +43,12 @@ CREATE TABLE IF NOT EXISTS block_results (
   especificidad NUMERIC(5,2) NOT NULL,
   exactitud_solo_clase NUMERIC(5,2) NOT NULL,
   mediana_latencia_ms NUMERIC(10,2) NOT NULL,
-  raw_tlx_score NUMERIC(5,2),
-  tlx_responses JSONB,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Migración segura si la tabla ya existía previamente
-ALTER TABLE block_results ADD COLUMN IF NOT EXISTS raw_tlx_score NUMERIC(5,2);
-ALTER TABLE block_results ADD COLUMN IF NOT EXISTS tlx_responses JSONB;
+-- Si la tabla ya existía previamente con columnas TLX, removerlas (TLX se almacena únicamente en survey_responses)
+ALTER TABLE block_results DROP COLUMN IF EXISTS raw_tlx_score;
+ALTER TABLE block_results DROP COLUMN IF EXISTS tlx_responses;
 
 -- 4. Tabla de respuestas detalladas por ítem / imagen
 CREATE TABLE IF NOT EXISTS item_responses (
@@ -247,8 +245,7 @@ SELECT
   b.sensibilidad,
   b.especificidad,
   b.exactitud_solo_clase,
-  b.mediana_latencia_ms,
-  b.raw_tlx_score
+  b.mediana_latencia_ms
 FROM experiments e
 LEFT JOIN block_results b ON e.id = b.experiment_id
 ORDER BY e.created_at DESC, b.block_number ASC;

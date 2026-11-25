@@ -18,57 +18,39 @@ import {
 } from './types';
 import { 
   getLeastTestedCondition, 
-  createExperiment, 
-  saveBlockResult, 
-  saveSurveyResponse, 
-  completeExperiment 
+  saveCompleteExperimentSession 
 } from './services/supabase';
 import { loadSetConfig } from './services/setLoader';
-import { logBlockDataToConsole, logSurveyDataToConsole } from './utils/debugLogger';
-import { 
-  loadSession, 
-  saveSession, 
-  clearAllSessionData 
-} from './utils/sessionPersistence';
+import { clearAllSessionData } from './utils/sessionPersistence';
 import { preloadUpcomingItems } from './utils/imagePreloader';
 
 export const App: React.FC = () => {
-  // Inicializar estado reanudando sesión guardada si existe y no estaba terminada
-  const [step, setStep] = useState<AppStep>(() => {
-    const saved = loadSession();
-    return saved?.step && saved.step !== 'finished' ? saved.step : 'welcome';
-  });
+  // El experimento SIEMPRE inicia en 'welcome'. Si se sale o recarga la página, se pierde el progreso.
+  const [step, setStep] = useState<AppStep>('welcome');
   const [isLoading, setIsLoading] = useState(false);
 
-  // Datos de la sesión del experimento
-  const [experimentId, setExperimentId] = useState<string>(() => {
-    const saved = loadSession();
-    return saved?.experimentId || '';
-  });
-  const [block1Condition, setBlock1Condition] = useState<ConditionId | null>(() => {
-    const saved = loadSession();
-    return saved?.block1Condition || null;
-  });
-  const [block2Condition, setBlock2Condition] = useState<ConditionId | null>(() => {
-    const saved = loadSession();
-    return saved?.block2Condition || null;
-  });
+  // Perfil del participante (en memoria)
+  const [academicLevel, setAcademicLevel] = useState<AcademicLevel | null>(null);
+  const [aiExperience, setAiExperience] = useState<AIExperience | null>(null);
+  const [experimentId, setExperimentId] = useState<string>('');
 
-  // Ítems cargados para cada bloque
-  const [block1Items, setBlock1Items] = useState<ImageItemConfig[]>(() => {
-    const saved = loadSession();
-    return saved?.block1Items || [];
-  });
-  const [block2Items, setBlock2Items] = useState<ImageItemConfig[]>(() => {
-    const saved = loadSession();
-    return saved?.block2Items || [];
-  });
+  // Condiciones asignadas
+  const [block1Condition, setBlock1Condition] = useState<ConditionId | null>(null);
+  const [block2Condition, setBlock2Condition] = useState<ConditionId | null>(null);
 
-  // Aviso visual temporal si la sesión fue reanudada
-  const [resumedBanner, setResumedBanner] = useState<boolean>(() => {
-    const saved = loadSession();
-    return !!(saved && saved.step !== 'welcome' && saved.step !== 'finished');
-  });
+  // Ítems de cada bloque
+  const [block1Items, setBlock1Items] = useState<ImageItemConfig[]>([]);
+  const [block2Items, setBlock2Items] = useState<ImageItemConfig[]>([]);
+
+  // Resultados almacenados en memoria durante el transcurso del experimento
+  const [block1Result, setBlock1Result] = useState<BlockResultData | null>(null);
+  const [survey1Result, setSurvey1Result] = useState<RawTlxSurveyData | null>(null);
+  const [block2Result, setBlock2Result] = useState<BlockResultData | null>(null);
+
+  // Limpiar cualquier residuo de almacenamiento local al inicializar
+  useEffect(() => {
+    clearAllSessionData();
+  }, []);
 
   // Función auxiliar para parsear condición
   const parseCondition = (cond: ConditionId): { setId: 1 | 2; hasMap: boolean } => {
@@ -91,42 +73,7 @@ export const App: React.FC = () => {
     }
   };
 
-  // Guardar automáticamente el estado de la sesión ante cualquier cambio
-  useEffect(() => {
-    if (step === 'welcome' || step === 'finished') {
-      clearAllSessionData();
-    } else {
-      saveSession({
-        step,
-        experimentId,
-        block1Condition,
-        block2Condition,
-        block1Items,
-        block2Items
-      });
-    }
-  }, [step, experimentId, block1Condition, block2Condition, block1Items, block2Items]);
-
-  // Si se reanudó la sesión y faltaban ítems en memoria, cargarlos según la condición
-  useEffect(() => {
-    const restoreItemsIfNeeded = async () => {
-      if (block1Condition && block1Items.length === 0) {
-        const { setId, hasMap } = parseCondition(block1Condition);
-        const items = await loadSetConfig(setId);
-        setBlock1Items(items);
-        preloadUpcomingItems(items, 0, 4, hasMap);
-      }
-      if (block2Condition && block2Items.length === 0) {
-        const { setId, hasMap } = parseCondition(block2Condition);
-        const items = await loadSetConfig(setId);
-        setBlock2Items(items);
-        preloadUpcomingItems(items, 0, 4, hasMap);
-      }
-    };
-    restoreItemsIfNeeded();
-  }, [block1Condition, block2Condition, block1Items.length, block2Items.length]);
-
-  // Advertencia al usuario antes de cerrar o recargar la pestaña en medio del experimento
+  // Advertir al usuario antes de cerrar o recargar la pestaña en medio del experimento
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       if (step !== 'welcome' && step !== 'finished') {
@@ -138,17 +85,8 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [step]);
 
-  // Auto-ocultar aviso de sesión recuperada tras 4 segundos
-  useEffect(() => {
-    if (resumedBanner) {
-      const timer = setTimeout(() => setResumedBanner(false), 4000);
-      return () => clearTimeout(timer);
-    }
-  }, [resumedBanner]);
-
   // 1. De Welcome a Consent
   const handleEnter = () => {
-    clearAllSessionData();
     setStep('consent');
   };
 
@@ -157,25 +95,25 @@ export const App: React.FC = () => {
     setStep('profile');
   };
 
-  // 3. De Profile a Bloque 1
+  // 3. De Profile a Bloque 1 (determinación de condición sin escribir en BD aún)
   const handleProfileSubmit = async (
-    academicLevel: AcademicLevel,
-    aiExperience: AIExperience
+    level: AcademicLevel,
+    experience: AIExperience
   ) => {
     setIsLoading(true);
     try {
-      // 1. Obtener condición con menos pruebas de la base de datos
+      // Obtener condición con menos pruebas en la BD para el Bloque 1
       const chosenCond1 = await getLeastTestedCondition();
       const chosenCond2 = getOppositeCondition(chosenCond1);
 
+      const generatedId = crypto.randomUUID();
+      setExperimentId(generatedId);
+      setAcademicLevel(level);
+      setAiExperience(experience);
       setBlock1Condition(chosenCond1);
       setBlock2Condition(chosenCond2);
 
-      // 2. Registrar experimento en Supabase y obtener ID
-      const expId = await createExperiment(academicLevel, aiExperience);
-      setExperimentId(expId);
-
-      // 3. Cargar ítems para el bloque 1 y precargar primeras imágenes
+      // Cargar ítems para el bloque 1 y precargar primeras imágenes
       const { setId, hasMap } = parseCondition(chosenCond1);
       const items = await loadSetConfig(setId);
       setBlock1Items(items);
@@ -183,110 +121,86 @@ export const App: React.FC = () => {
 
       setStep('block1_intro');
     } catch (err) {
-      console.error('Error iniciando experimento:', err);
-      alert('Hubo un inconveniente al inicializar el bloque. Intenta nuevamente.');
+      console.error('Error inicializando Bloque 1:', err);
+      alert('Hubo un inconveniente al cargar el bloque. Intenta nuevamente.');
     } finally {
       setIsLoading(false);
     }
   };
 
-  // 4. Bloque 1 finalizado -> Guardar inmediatamente y pasar a Cuestionario Intermedio
-  const handleBlock1Complete = async (blockData: BlockResultData) => {
-    // Mostrar en consola los datos que se van a almacenar en la BD
-    logBlockDataToConsole(experimentId, blockData);
-
-    setIsLoading(true);
-    try {
-      await saveBlockResult(experimentId, blockData);
-      setStep('survey1');
-    } catch (err) {
-      console.error('Error guardando bloque 1:', err);
-      // Continuar para no bloquear al usuario
-      setStep('survey1');
-    } finally {
-      setIsLoading(false);
-    }
+  // 4. Bloque 1 finalizado -> Guardar en memoria y avanzar a Encuesta Intermedia
+  const handleBlock1Complete = (blockData: BlockResultData) => {
+    setBlock1Result(blockData);
+    setStep('survey1');
   };
 
-  // 5. Cuestionario intermedio enviado -> Guardar inmediatamente y pasar a Bloque 2
+  // 5. Encuesta Intermedia enviada -> Guardar en memoria y preparar Bloque 2
   const handleSurvey1Submit = async (responses: RawTlxSurveyData) => {
-    // Mostrar en consola los datos de la encuesta Raw TLX a almacenar
-    logSurveyDataToConsole(experimentId, responses);
+    setSurvey1Result(responses);
 
-    setIsLoading(true);
-    try {
-      await saveSurveyResponse(experimentId, 'intermediate', responses);
-
-      if (block2Condition) {
+    if (block2Condition) {
+      setIsLoading(true);
+      try {
         const { setId, hasMap } = parseCondition(block2Condition);
         const items = await loadSetConfig(setId);
         setBlock2Items(items);
         preloadUpcomingItems(items, 0, 4, hasMap);
         setStep('block2_intro');
+      } catch (err) {
+        console.error('Error cargando Bloque 2:', err);
+        setStep('block2_intro');
+      } finally {
+        setIsLoading(false);
+      }
+    }
+  };
+
+  // 6. Bloque 2 finalizado -> Guardar en memoria y avanzar a Encuesta Final
+  const handleBlock2Complete = (blockData: BlockResultData) => {
+    setBlock2Result(blockData);
+    setStep('survey2');
+  };
+
+  // 7. Encuesta Final enviada -> GUARDAR TODO EN LA BD (Única vez) y mostrar pantalla final
+  const handleSurvey2Submit = async (responses: RawTlxSurveyData) => {
+    setIsLoading(true);
+
+    try {
+      if (
+        academicLevel &&
+        aiExperience &&
+        block1Condition &&
+        block2Condition &&
+        block1Result &&
+        block2Result &&
+        survey1Result
+      ) {
+        // Enviar la totalidad del estudio a la base de datos de una sola vez
+        await saveCompleteExperimentSession({
+          experimentId,
+          academicLevel,
+          aiExperience,
+          block1Condition,
+          block2Condition,
+          block1Result,
+          block2Result,
+          survey1Result,
+          survey2Result: responses
+        });
       }
     } catch (err) {
-      console.error('Error procesando encuesta 1:', err);
-      setStep('block2_intro');
+      console.error('Error al guardar experimento consolidado en Supabase:', err);
     } finally {
       setIsLoading(false);
-    }
-  };
-
-  // 6. Bloque 2 finalizado -> Guardar inmediatamente y pasar a Cuestionario Final
-  const handleBlock2Complete = async (blockData: BlockResultData) => {
-    // Mostrar en consola los datos que se van a almacenar en la BD
-    logBlockDataToConsole(experimentId, blockData);
-
-    setIsLoading(true);
-    try {
-      await saveBlockResult(experimentId, blockData);
-      setStep('survey2');
-    } catch (err) {
-      console.error('Error guardando bloque 2:', err);
-      // Continuar para no bloquear al usuario
-      setStep('survey2');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  // 7. Cuestionario final enviado -> Guardar, marcar completado y mostrar Agradecimiento
-  const handleSurvey2Submit = async (responses: RawTlxSurveyData) => {
-    // Mostrar en consola los datos de la encuesta Raw TLX a almacenar
-    logSurveyDataToConsole(experimentId, responses);
-
-    setIsLoading(true);
-    try {
-      await saveSurveyResponse(experimentId, 'final', responses);
-      await completeExperiment(experimentId);
       setStep('finished');
-    } catch (err) {
-      console.error('Error finalizando experimento:', err);
-      setStep('finished');
-    } finally {
-      setIsLoading(false);
     }
   };
-
 
   const isEvaluating = step === 'block1_eval' || step === 'block2_eval';
 
   return (
     <div className={`min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors selection:bg-blue-100 dark:selection:bg-blue-900 ${isEvaluating ? 'h-screen overflow-hidden' : ''}`}>
       <Header />
-
-      {resumedBanner && (
-        <div className="fixed top-14 right-4 z-50 bg-blue-600/95 backdrop-blur-xs text-white text-xs px-3.5 py-2 rounded-lg shadow-lg flex items-center gap-2 border border-blue-400/30">
-          <span>🔄 Sesión reanudada en el punto donde quedaste.</span>
-          <button 
-            onClick={() => setResumedBanner(false)}
-            className="ml-1 text-white/80 hover:text-white text-sm font-bold"
-            title="Cerrar aviso"
-          >
-            ×
-          </button>
-        </div>
-      )}
 
       <main className={`flex-1 flex flex-col ${isEvaluating ? 'p-1 sm:p-2 min-h-0 overflow-hidden' : 'justify-center py-6'}`}>
         {step === 'welcome' && (
@@ -364,6 +278,8 @@ export const App: React.FC = () => {
         {step === 'finished' && (
           <FinishedScreen
             experimentId={experimentId}
+            block1Result={block1Result}
+            block2Result={block2Result}
           />
         )}
       </main>

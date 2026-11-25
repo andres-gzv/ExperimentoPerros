@@ -184,6 +184,187 @@ export async function incrementConditionCounter(conditionId: ConditionId): Promi
   }
 }
 
+export interface CompleteExperimentPayload {
+  experimentId: string;
+  academicLevel: AcademicLevel;
+  aiExperience: AIExperience;
+  block1Condition: ConditionId;
+  block2Condition: ConditionId;
+  block1Result: BlockResultData;
+  block2Result: BlockResultData;
+  survey1Result: RawTlxSurveyData;
+  survey2Result: RawTlxSurveyData;
+}
+
+/**
+ * Guarda el experimento completo en la base de datos de una sola vez cuando el participante
+ * finaliza la totalidad del estudio.
+ * 
+ * Incrementa el contador de condiciones ÚNICAMENTE para la condición del Bloque 1,
+ * ya que la condición del Bloque 2 depende determinísticamente de la primera.
+ */
+export async function saveCompleteExperimentSession(payload: CompleteExperimentPayload): Promise<void> {
+  const {
+    experimentId,
+    academicLevel,
+    aiExperience,
+    block1Condition,
+    block1Result,
+    block2Result,
+    survey1Result,
+    survey2Result
+  } = payload;
+
+  // Respaldos de seguridad en consola para auditoría científica
+  logBlockDataToConsole(experimentId, block1Result);
+  logSurveyDataToConsole(experimentId, survey1Result);
+  logBlockDataToConsole(experimentId, block2Result);
+  logSurveyDataToConsole(experimentId, survey2Result);
+
+  if (!supabase) {
+    console.warn('[MODO LOCAL / OFFLINE] Guardando experimento completo en localStorage:');
+    const localData = JSON.parse(localStorage.getItem(LOCAL_EXPERIMENTS_KEY) || '[]');
+    localData.push({
+      id: experimentId,
+      academic_level: academicLevel,
+      ai_experience: aiExperience,
+      completed: true,
+      created_at: new Date().toISOString(),
+      completed_at: new Date().toISOString(),
+      block1: block1Result,
+      survey1: survey1Result,
+      block2: block2Result,
+      survey2: survey2Result
+    });
+    localStorage.setItem(LOCAL_EXPERIMENTS_KEY, JSON.stringify(localData));
+
+    // Incrementar únicamente el contador del Bloque 1
+    await incrementConditionCounter(block1Condition);
+    return;
+  }
+
+  try {
+    await withRetry(async () => {
+      // 1. Insertar experimento completado
+      const { error: expError } = await supabase
+        .from('experiments')
+        .insert({
+          id: experimentId,
+          academic_level: academicLevel,
+          ai_experience: aiExperience,
+          completed: true,
+          completed_at: new Date().toISOString()
+        });
+
+      if (expError) throw expError;
+
+      // 2. Insertar Bloque 1
+      const block1Id = crypto.randomUUID();
+      const { error: b1Error } = await supabase
+        .from('block_results')
+        .insert({
+          id: block1Id,
+          experiment_id: experimentId,
+          block_number: 1,
+          set_id: block1Result.set_id,
+          has_map: block1Result.has_map,
+          condition_id: block1Result.condition_id,
+          total_time_ms: block1Result.total_time_ms,
+          exactitud_global: block1Result.metrics.exactitud_global,
+          exactitud_atajos: block1Result.metrics.exactitud_atajos,
+          sensibilidad: block1Result.metrics.sensibilidad,
+          especificidad: block1Result.metrics.especificidad,
+          exactitud_solo_clase: block1Result.metrics.exactitud_solo_clase,
+          mediana_latencia_ms: block1Result.metrics.mediana_latencia_ms
+        });
+
+      if (b1Error) throw b1Error;
+
+      // 3. Insertar respuestas de ítems del Bloque 1
+      const itemsB1 = block1Result.items.map(item => ({
+        experiment_id: experimentId,
+        block_result_id: block1Id,
+        block_number: 1,
+        item_index: item.item_index,
+        image_id: item.image_id,
+        clasificacion: item.clasificacion,
+        certeza: item.certeza,
+        estrato: item.estrato,
+        decision: item.decision,
+        is_correct: item.is_correct,
+        latency_ms: item.latency_ms
+      }));
+      const { error: items1Error } = await supabase.from('item_responses').insert(itemsB1);
+      if (items1Error) throw items1Error;
+
+      // 4. Insertar Encuesta Intermedia (Bloque 1)
+      const { error: s1Error } = await supabase
+        .from('survey_responses')
+        .insert({
+          experiment_id: experimentId,
+          survey_type: 'intermediate',
+          responses: survey1Result
+        });
+      if (s1Error) throw s1Error;
+
+      // 5. Insertar Bloque 2
+      const block2Id = crypto.randomUUID();
+      const { error: b2Error } = await supabase
+        .from('block_results')
+        .insert({
+          id: block2Id,
+          experiment_id: experimentId,
+          block_number: 2,
+          set_id: block2Result.set_id,
+          has_map: block2Result.has_map,
+          condition_id: block2Result.condition_id,
+          total_time_ms: block2Result.total_time_ms,
+          exactitud_global: block2Result.metrics.exactitud_global,
+          exactitud_atajos: block2Result.metrics.exactitud_atajos,
+          sensibilidad: block2Result.metrics.sensibilidad,
+          especificidad: block2Result.metrics.especificidad,
+          exactitud_solo_clase: block2Result.metrics.exactitud_solo_clase,
+          mediana_latencia_ms: block2Result.metrics.mediana_latencia_ms
+        });
+
+      if (b2Error) throw b2Error;
+
+      // 6. Insertar respuestas de ítems del Bloque 2
+      const itemsB2 = block2Result.items.map(item => ({
+        experiment_id: experimentId,
+        block_result_id: block2Id,
+        block_number: 2,
+        item_index: item.item_index,
+        image_id: item.image_id,
+        clasificacion: item.clasificacion,
+        certeza: item.certeza,
+        estrato: item.estrato,
+        decision: item.decision,
+        is_correct: item.is_correct,
+        latency_ms: item.latency_ms
+      }));
+      const { error: items2Error } = await supabase.from('item_responses').insert(itemsB2);
+      if (items2Error) throw items2Error;
+
+      // 7. Insertar Encuesta Final (Bloque 2)
+      const { error: s2Error } = await supabase
+        .from('survey_responses')
+        .insert({
+          experiment_id: experimentId,
+          survey_type: 'final',
+          responses: survey2Result
+        });
+      if (s2Error) throw s2Error;
+
+      // 8. Incrementar ÚNICAMENTE el contador de la condición del Bloque 1
+      await incrementConditionCounter(block1Condition);
+    });
+  } catch (err) {
+    console.error('Error guardando experimento consolidado en Supabase:', err);
+    throw err;
+  }
+}
+
 /**
  * Registra un nuevo experimento (participante) con su perfil.
  */
@@ -380,22 +561,13 @@ export async function saveSurveyResponse(
       created_at: new Date().toISOString()
     };
 
-    // Almacenar también junto al bloque anterior
-    if (exp.blocks && Array.isArray(exp.blocks)) {
-      const targetBlock = exp.blocks.find((b: any) => b.block_number === blockNumber);
-      if (targetBlock) {
-        targetBlock.raw_tlx_score = responses.raw_tlx_score;
-        targetBlock.tlx_responses = responses;
-      }
-    }
-
     localStorage.setItem(LOCAL_EXPERIMENTS_KEY, JSON.stringify(localData));
     return;
   }
 
   try {
     await withRetry(async () => {
-      // 1. Guardar en survey_responses
+      // Guardar en survey_responses
       const { error: surveyError } = await supabase
         .from('survey_responses')
         .insert({
@@ -406,21 +578,6 @@ export async function saveSurveyResponse(
 
       if (surveyError) {
         throw surveyError;
-      }
-
-      // 2. Asociar y almacenar también junto al bloque correspondiente en block_results
-      try {
-        await supabase
-          .from('block_results')
-          .update({
-            raw_tlx_score: responses.raw_tlx_score,
-            tlx_responses: responses
-          })
-          .eq('experiment_id', experimentId)
-          .eq('block_number', blockNumber);
-      } catch (updateErr) {
-        // En caso de que la tabla aún no tenga las columnas añadidas
-        console.warn('Nota: block_results no posee aún las columnas raw_tlx_score/tlx_responses. Respaldado en survey_responses.', updateErr);
       }
     });
   } catch (err) {

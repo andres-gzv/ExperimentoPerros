@@ -70,8 +70,6 @@ export interface BlockResultData {
   total_time_ms: number;
   metrics: BlockMetrics;
   items: ItemResponse[];
-  raw_tlx_score?: number;
-  tlx_responses?: RawTlxSurveyData;
 }
 
 export interface ExperimentSession {

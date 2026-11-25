@@ -3,7 +3,6 @@ import { Check, X, Eye, Flame, BookImage, Percent, Award } from 'lucide-react';
 import { ImageItemConfig, ItemResponse, BlockResultData, ConditionId } from '../types';
 import { calculateMetrics } from '../utils/metrics';
 import { logBlockDataToConsole } from '../utils/debugLogger';
-import { loadBlockProgress, saveBlockProgress, clearBlockProgress } from '../utils/sessionPersistence';
 import { preloadUpcomingItems } from '../utils/imagePreloader';
 
 interface Props {
@@ -25,19 +24,10 @@ export const EvaluationScreen: React.FC<Props> = ({
   onComplete,
   isSaving = false
 }) => {
-  // Cargar progreso previo guardado (si se recargó la página)
-  const [savedProgress] = useState(() => loadBlockProgress(blockNumber));
-  const [currentIndex, setCurrentIndex] = useState(() => {
-    if (savedProgress && savedProgress.responses && savedProgress.responses.length > 0) {
-      return Math.min(savedProgress.responses.length, Math.max(0, items.length - 1));
-    }
-    return 0;
-  });
-  const [responses, setResponses] = useState<ItemResponse[]>(() => savedProgress?.responses || []);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [responses, setResponses] = useState<ItemResponse[]>([]);
   const [isFinishing, setIsFinishing] = useState(false);
 
-  // Tiempo acumulado previo si se reanudó la sesión
-  const accumulatedElapsedRef = useRef<number>(savedProgress?.elapsedMs || 0);
   // Cronómetro oculto del bloque actual (ms)
   const blockStartTimeRef = useRef<number>(performance.now());
   // Cronómetro oculto por ítem (ms)
@@ -80,16 +70,13 @@ export const EvaluationScreen: React.FC<Props> = ({
     const nextResponses = [...responses, itemResponse];
     setResponses(nextResponses);
 
-    const total_time_ms = Math.round(performance.now() - blockStartTimeRef.current) + accumulatedElapsedRef.current;
+    const total_time_ms = Math.round(performance.now() - blockStartTimeRef.current);
 
     if (currentIndex + 1 < items.length) {
       setCurrentIndex(currentIndex + 1);
-      // Guardar progreso en almacenamiento local
-      saveBlockProgress(blockNumber, nextResponses, total_time_ms);
     } else {
       // Bloque finalizado
       setIsFinishing(true);
-      clearBlockProgress(blockNumber);
       const metrics = calculateMetrics(nextResponses);
 
       const blockResult: BlockResultData = {
