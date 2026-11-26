@@ -50,17 +50,28 @@ export const FinishedScreen: React.FC<Props> = ({
 
   const totalTimeMs = timeWithMap + timeWithoutMap;
 
-  // Efecto de confeti durante 2 segundos escalado con la precisión combinada
+  // Efecto de confeti durante ~2 segundos escalado según los umbrales de precisión:
+  // - < 75%: cantidad moderada
+  // - >= 75%: mucho confeti
+  // - >= 85%: mucho más confeti
+  // - 95%-100%: explosión total que llena toda la pantalla
   useEffect(() => {
     try {
-      const duration = 2000;
+      const duration = 2200;
       const animationEnd = Date.now() + duration;
 
-      // Base mínima: 40 partículas, Techo: 260 partículas según precisión
-      const totalParticles = Math.round(40 + (combinedAccuracy / 100) * 220);
-      const intervalTime = 250;
-      const bursts = Math.max(1, Math.round(duration / intervalTime));
-      const particlesPerBurst = Math.max(4, Math.round(totalParticles / bursts));
+      let tier: 'normal' | 'high' | 'very-high' | 'maximum';
+      if (combinedAccuracy >= 95) {
+        tier = 'maximum';
+      } else if (combinedAccuracy >= 85) {
+        tier = 'very-high';
+      } else if (combinedAccuracy >= 75) {
+        tier = 'high';
+      } else {
+        tier = 'normal';
+      }
+
+      const intervalTime = tier === 'maximum' ? 170 : 210;
 
       const intervalId = window.setInterval(() => {
         const timeLeft = animationEnd - Date.now();
@@ -69,21 +80,87 @@ export const FinishedScreen: React.FC<Props> = ({
           return;
         }
 
-        // Ráfagas laterales hacia el centro
-        confetti({
-          particleCount: particlesPerBurst,
-          angle: 60,
-          spread: 60,
-          origin: { x: 0.1, y: 0.7 },
-          colors: ['#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#6366f1']
-        });
-        confetti({
-          particleCount: particlesPerBurst,
-          angle: 120,
-          spread: 60,
-          origin: { x: 0.9, y: 0.7 },
-          colors: ['#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#6366f1']
-        });
+        if (tier === 'maximum') {
+          // 95% - 100%: LLENAR LA PANTALLA COMPLETA
+          // Cañón izquierdo de alta apertura
+          confetti({
+            particleCount: 130,
+            angle: 60,
+            spread: 95,
+            origin: { x: 0, y: 0.65 },
+            colors: ['#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#8b5cf6', '#ffd700']
+          });
+          // Cañón derecho de alta apertura
+          confetti({
+            particleCount: 130,
+            angle: 120,
+            spread: 95,
+            origin: { x: 1, y: 0.65 },
+            colors: ['#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#8b5cf6', '#ffd700']
+          });
+          // Explosión central envolvente
+          confetti({
+            particleCount: 110,
+            spread: 130,
+            startVelocity: 45,
+            origin: { x: 0.5, y: 0.4 },
+            colors: ['#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#8b5cf6', '#ffd700']
+          });
+        } else if (tier === 'very-high') {
+          // 85% - 94%: MUCHO MÁS CONFETI
+          confetti({
+            particleCount: 85,
+            angle: 60,
+            spread: 75,
+            origin: { x: 0.05, y: 0.7 },
+            colors: ['#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#6366f1']
+          });
+          confetti({
+            particleCount: 85,
+            angle: 120,
+            spread: 75,
+            origin: { x: 0.95, y: 0.7 },
+            colors: ['#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#6366f1']
+          });
+          confetti({
+            particleCount: 45,
+            spread: 80,
+            origin: { x: 0.5, y: 0.5 },
+            colors: ['#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#6366f1']
+          });
+        } else if (tier === 'high') {
+          // 75% - 84%: MUCHO CONFETI
+          confetti({
+            particleCount: 60,
+            angle: 60,
+            spread: 65,
+            origin: { x: 0.1, y: 0.7 },
+            colors: ['#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#6366f1']
+          });
+          confetti({
+            particleCount: 60,
+            angle: 120,
+            spread: 65,
+            origin: { x: 0.9, y: 0.7 },
+            colors: ['#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#6366f1']
+          });
+        } else {
+          // < 75%: Moderado
+          confetti({
+            particleCount: 20,
+            angle: 60,
+            spread: 50,
+            origin: { x: 0.15, y: 0.75 },
+            colors: ['#10b981', '#3b82f6', '#f59e0b']
+          });
+          confetti({
+            particleCount: 20,
+            angle: 120,
+            spread: 50,
+            origin: { x: 0.85, y: 0.75 },
+            colors: ['#10b981', '#3b82f6', '#f59e0b']
+          });
+        }
       }, intervalTime);
 
       return () => {
