@@ -472,7 +472,7 @@ export const AnalysisScreen: React.FC<Props> = ({ onBackToExperiment }) => {
         </div>
 
         <div className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-          Mostrando <strong>{filteredRows.length}</strong> de {summaryCounts.total} registros ({summaryCounts.seqSinCon} Sin→Con · {summaryCounts.seqConSin} Con→Sin)
+          Muestra filtrada: <strong>{filteredRows.length}</strong> de {summaryCounts.total} registros ({summaryCounts.seqSinCon} Sin→Con · {summaryCounts.seqConSin} Con→Sin)
         </div>
       </div>
 
@@ -481,7 +481,10 @@ export const AnalysisScreen: React.FC<Props> = ({ onBackToExperiment }) => {
         <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl p-4 text-xs sm:text-sm text-amber-800 dark:text-amber-200 flex items-start gap-2.5">
           <AlertTriangle className="w-5 h-5 flex-shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
           <div>
-            <strong>Muestra reducida (N = {pairedRows.length} &lt; 16):</strong> En muestras pequeñas el poder estadístico es bajo y los valores <em>p</em> (incluyendo Wilcoxon exacto para <em>m</em> ≤ 15) son únicamente orientativos.
+            <strong>Muestra reducida (N = {pairedRows.length} &lt; 16):</strong>{' '}
+            {pairedRows.length < 2
+              ? 'Se requiere al menos N ≥ 2 para calcular pruebas estadísticas pareadas (t / Wilcoxon). Puedes inspeccionar el registro en las tarjetas superiores o en la pestaña "Tabla Ancha por Participante".'
+              : <>En muestras pequeñas el poder estadístico es bajo y los valores <em>p</em> (incluyendo Wilcoxon exacto para <em>m</em> ≤ 15) son únicamente orientativos.</>}
           </div>
         </div>
       )}
