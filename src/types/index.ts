@@ -111,6 +111,7 @@ export type AppStep =
   | 'finished';
 
 export type ExperimentSequence = 'sin_mapa->con_mapa' | 'con_mapa->sin_mapa' | 'incompleto';
+export type ExactSequenceCode = 'S1' | 'S2' | 'S3' | 'S4' | 'incompleto';
 
 export interface ConsolidatedBlockData {
   block_result_id?: string;
@@ -161,6 +162,7 @@ export interface WideExperimentRow {
   es_legitimo: boolean;
   motivo_ilegitimo: string | null;
   secuencia: ExperimentSequence;
+  secuencia_exacta: ExactSequenceCode;
   has_block_A: boolean;
   has_block_B: boolean;
   has_survey_A: boolean;

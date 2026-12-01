@@ -14,16 +14,18 @@ export interface DescriptiveStats {
 
 export interface PairedTestResult {
   n: number;
+  zeroVariance: boolean;
   statsA: DescriptiveStats;
   statsB: DescriptiveStats;
   statsDelta: DescriptiveStats;
   tStat: number | null;
   df: number | null;
   pValueT_twoSided: number | null;
-  pValueT_oneSidedGreater: number | null; // H: B > A (delta > 0)
-  pValueT_oneSidedLess: number | null;    // H: B < A (delta < 0)
+  pValueT_oneSidedGreater: number | null; // H: Con mapa > Sin mapa (delta > 0)
+  pValueT_oneSidedLess: number | null;    // H: Con mapa < Sin mapa (delta < 0)
   wilcoxonW: number | null;
   wilcoxonZ: number | null;
+  wilcoxonMethod: 'exact' | 'normal' | 'degenerate' | null;
   pValueWilcoxon_twoSided: number | null;
   pValueWilcoxon_oneSidedGreater: number | null;
   pValueWilcoxon_oneSidedLess: number | null;
@@ -73,14 +75,14 @@ export function computeDescriptiveStats(values: number[]): DescriptiveStats {
 
   return {
     n,
-    mean,
+    mean: Number(mean.toFixed(2)),
     sd,
-    median,
+    median: Number(median.toFixed(2)),
     q1,
     q3,
     iqr,
-    min: sorted[0],
-    max: sorted[n - 1]
+    min: Number(sorted[0].toFixed(2)),
+    max: Number(sorted[n - 1].toFixed(2))
   };
 }
 
@@ -172,7 +174,9 @@ function studentTCdf(t: number, df: number): number {
 }
 
 /**
- * Ejecuta prueba t pareada y prueba de rangos con signo de Wilcoxon (B - A).
+ * Ejecuta prueba t pareada y prueba de rangos con signo de Wilcoxon (Con mapa - Sin mapa).
+ * Para muestras pequeñas (m <= 15 diferencias no nulas), calcula el p-valor exacto de Wilcoxon
+ * enumerando las 2^m combinaciones de signos; para m > 15 usa aproximación normal con corrección de empates.
  */
 export function runPairedTests(
   valuesA: number[],
@@ -190,6 +194,7 @@ export function runPairedTests(
   if (n < 2) {
     return {
       n,
+      zeroVariance: false,
       statsA,
       statsB,
       statsDelta,
@@ -200,6 +205,7 @@ export function runPairedTests(
       pValueT_oneSidedLess: null,
       wilcoxonW: null,
       wilcoxonZ: null,
+      wilcoxonMethod: null,
       pValueWilcoxon_twoSided: null,
       pValueWilcoxon_oneSidedGreater: null,
       pValueWilcoxon_oneSidedLess: null
@@ -211,6 +217,7 @@ export function runPairedTests(
   const varD = deltas.reduce((s, d) => s + Math.pow(d - meanD, 2), 0) / (n - 1);
   const seD = Math.sqrt(varD / n);
   const df = n - 1;
+  const zeroVariance = seD === 0;
 
   let tStat: number | null = null;
   let pValueT_twoSided: number | null = null;
@@ -228,9 +235,15 @@ export function runPairedTests(
     pValueT_twoSided = 1;
     pValueT_oneSidedGreater = 0.5;
     pValueT_oneSidedLess = 0.5;
+  } else {
+    // Varianza nula con diferencia constante no cero entre sujetos
+    tStat = null;
+    pValueT_twoSided = 0;
+    pValueT_oneSidedGreater = meanD > 0 ? 0 : 1;
+    pValueT_oneSidedLess = meanD < 0 ? 0 : 1;
   }
 
-  // Wilcoxon signed-rank test (excluding zero differences, with tie correction)
+  // Wilcoxon signed-rank test (excluding zero differences, with tie-averaged ranks)
   const nonZero = deltas
     .map(d => ({ d, abs: Math.abs(d) }))
     .filter(item => item.abs > 0)
@@ -239,11 +252,19 @@ export function runPairedTests(
   const m = nonZero.length;
   let wilcoxonW: number | null = null;
   let wilcoxonZ: number | null = null;
+  let wilcoxonMethod: 'exact' | 'normal' | 'degenerate' | null = null;
   let pValueWilcoxon_twoSided: number | null = null;
   let pValueWilcoxon_oneSidedGreater: number | null = null;
   let pValueWilcoxon_oneSidedLess: number | null = null;
 
-  if (m >= 1) {
+  if (m === 0) {
+    wilcoxonW = 0;
+    wilcoxonZ = 0;
+    wilcoxonMethod = 'degenerate';
+    pValueWilcoxon_twoSided = 1;
+    pValueWilcoxon_oneSidedGreater = 0.5;
+    pValueWilcoxon_oneSidedLess = 0.5;
+  } else {
     const ranks = new Array<number>(m);
     let tieCorrectionSum = 0;
     let i = 0;
@@ -270,12 +291,37 @@ export function runPairedTests(
       }
     }
     wilcoxonW = Number(wPlus.toFixed(2));
-
-    const expectedW = (m * (m + 1)) / 4;
+    const totalRankSum = (m * (m + 1)) / 2;
+    const expectedW = totalRankSum / 2;
     const varW = (m * (m + 1) * (2 * m + 1) - tieCorrectionSum / 2) / 24;
     if (varW > 0) {
-      const sdW = Math.sqrt(varW);
-      wilcoxonZ = Number(((wPlus - expectedW) / sdW).toFixed(4));
+      wilcoxonZ = Number(((wPlus - expectedW) / Math.sqrt(varW)).toFixed(4));
+    }
+
+    if (m <= 15) {
+      // Cálculo exacto por enumeración de las 2^m combinaciones de signos
+      wilcoxonMethod = 'exact';
+      const totalCombos = 1 << m;
+      let countGE = 0;
+      let countLE = 0;
+      const eps = 1e-9;
+      for (let mask = 0; mask < totalCombos; mask++) {
+        let sum = 0;
+        for (let bit = 0; bit < m; bit++) {
+          if (mask & (1 << bit)) {
+            sum += ranks[bit];
+          }
+        }
+        if (sum >= wPlus - eps) countGE++;
+        if (sum <= wPlus + eps) countLE++;
+      }
+      pValueWilcoxon_oneSidedGreater = Number((countGE / totalCombos).toFixed(4));
+      pValueWilcoxon_oneSidedLess = Number((countLE / totalCombos).toFixed(4));
+      pValueWilcoxon_twoSided = Number(
+        Math.min(1, 2 * Math.min(countGE / totalCombos, countLE / totalCombos)).toFixed(4)
+      );
+    } else if (varW > 0 && wilcoxonZ !== null) {
+      wilcoxonMethod = 'normal';
       const cdfZ = normalCdf(wilcoxonZ);
       pValueWilcoxon_oneSidedGreater = Number((1 - cdfZ).toFixed(4));
       pValueWilcoxon_oneSidedLess = Number(cdfZ.toFixed(4));
@@ -285,6 +331,7 @@ export function runPairedTests(
 
   return {
     n,
+    zeroVariance,
     statsA,
     statsB,
     statsDelta,
@@ -295,6 +342,7 @@ export function runPairedTests(
     pValueT_oneSidedLess,
     wilcoxonW,
     wilcoxonZ,
+    wilcoxonMethod,
     pValueWilcoxon_twoSided,
     pValueWilcoxon_oneSidedGreater,
     pValueWilcoxon_oneSidedLess

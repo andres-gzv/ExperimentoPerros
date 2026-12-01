@@ -1,5 +1,6 @@
 import {
   ConsolidatedBlockData,
+  ExactSequenceCode,
   ExperimentSequence,
   PairedDifferences,
   RawExperimentBundle,
@@ -163,8 +164,18 @@ export function consolidateExperimentsWide(bundles: RawExperimentBundle[]): Wide
     const block_B = rawBlockB ? buildConsolidatedBlock(rawBlockB, surveys) : null;
 
     let secuencia: ExperimentSequence = 'incompleto';
+    let secuencia_exacta: ExactSequenceCode = 'incompleto';
     if (block_A && block_B) {
       secuencia = block_A.block_number === 1 ? 'sin_mapa->con_mapa' : 'con_mapa->sin_mapa';
+      if (block_A.block_number === 1 && block_A.set_id === 1) {
+        secuencia_exacta = 'S1';
+      } else if (block_B.block_number === 1 && block_B.set_id === 1) {
+        secuencia_exacta = 'S2';
+      } else if (block_A.block_number === 1 && block_A.set_id === 2) {
+        secuencia_exacta = 'S3';
+      } else if (block_B.block_number === 1 && block_B.set_id === 2) {
+        secuencia_exacta = 'S4';
+      }
     }
 
     const has_block_A = Boolean(block_A);
@@ -190,6 +201,7 @@ export function consolidateExperimentsWide(bundles: RawExperimentBundle[]): Wide
       es_legitimo: expLegitimo,
       motivo_ilegitimo: experiment.motivo_ilegitimo,
       secuencia,
+      secuencia_exacta,
       has_block_A,
       has_block_B,
       has_survey_A,
@@ -226,6 +238,7 @@ export function exportWideRowsToCsv(rows: WideExperimentRow[]): string {
     'es_legitimo',
     'motivo_ilegitimo',
     'secuencia',
+    'secuencia_exacta',
     'has_block_A',
     'has_block_B',
     'has_survey_A',
@@ -332,6 +345,7 @@ export function exportWideRowsToCsv(rows: WideExperimentRow[]): string {
       r.es_legitimo,
       r.motivo_ilegitimo,
       r.secuencia,
+      r.secuencia_exacta,
       r.has_block_A,
       r.has_block_B,
       r.has_survey_A,

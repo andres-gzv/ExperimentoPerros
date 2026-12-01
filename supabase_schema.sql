@@ -368,6 +368,13 @@ SELECT
     WHEN bsm.id IS NOT NULL AND bcm.id IS NOT NULL AND bcm.block_number = 1 THEN 'con_mapa->sin_mapa'
     ELSE 'incompleto'
   END AS secuencia,
+  CASE
+    WHEN bsm.id IS NOT NULL AND bcm.id IS NOT NULL AND bsm.block_number = 1 AND bsm.set_id = 1 THEN 'S1'
+    WHEN bsm.id IS NOT NULL AND bcm.id IS NOT NULL AND bcm.block_number = 1 AND bcm.set_id = 1 THEN 'S2'
+    WHEN bsm.id IS NOT NULL AND bcm.id IS NOT NULL AND bsm.block_number = 1 AND bsm.set_id = 2 THEN 'S3'
+    WHEN bsm.id IS NOT NULL AND bcm.id IS NOT NULL AND bcm.block_number = 1 AND bcm.set_id = 2 THEN 'S4'
+    ELSE 'incompleto'
+  END AS secuencia_exacta,
   (bsm.id IS NOT NULL AND bcm.id IS NOT NULL) AS is_paired_complete,
   -- Bloque Sin Mapa
   bsm.block_number AS sin_mapa_block_number,
