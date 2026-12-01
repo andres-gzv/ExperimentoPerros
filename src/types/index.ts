@@ -37,6 +37,17 @@ export interface ItemResponse {
   latency_ms: number;
 }
 
+export interface StratumMetrics {
+  estrato: Stratum;
+  total_items: number;
+  correct_count: number;
+  accepted_count: number;
+  rejected_count: number;
+  tasa_acierto: number;
+  mediana_latencia_ms: number;
+  promedio_latencia_ms: number;
+}
+
 export interface BlockMetrics {
   exactitud_global: number;
   exactitud_atajos: number;
@@ -44,6 +55,7 @@ export interface BlockMetrics {
   especificidad: number;
   exactitud_solo_clase: number;
   mediana_latencia_ms: number;
+  por_estrato?: Record<Stratum, StratumMetrics>;
 }
 
 export interface RawTlxSurveyData {
@@ -97,3 +109,101 @@ export type AppStep =
   | 'block2_eval'
   | 'survey2'
   | 'finished';
+
+export type ExperimentSequence = 'sin_mapa->con_mapa' | 'con_mapa->sin_mapa' | 'incompleto';
+
+export interface ConsolidatedBlockData {
+  block_result_id?: string;
+  block_number: 1 | 2;
+  set_id: 1 | 2;
+  has_map: boolean;
+  condition_id: ConditionId;
+  total_time_ms: number;
+  metrics: BlockMetrics & { por_estrato: Record<Stratum, StratumMetrics> };
+  es_legitimo: boolean;
+  motivo_ilegitimo: string | null;
+  tlx: RawTlxSurveyData | null;
+}
+
+export interface StratumDelta {
+  estrato: Stratum;
+  delta_tasa_acierto: number | null;
+  delta_mediana_latencia_ms: number | null;
+  delta_promedio_latencia_ms: number | null;
+}
+
+export interface PairedDifferences {
+  delta_exactitud_global: number | null;
+  delta_exactitud_atajos: number | null;
+  delta_sensibilidad: number | null;
+  delta_especificidad: number | null;
+  delta_exactitud_solo_clase: number | null;
+  delta_mediana_latencia_ms: number | null;
+  delta_total_time_ms: number | null;
+  delta_cr_mw_espurio: number | null;
+  delta_raw_tlx_score: number | null;
+  delta_demanda_mental: number | null;
+  delta_demanda_fisica: number | null;
+  delta_demanda_temporal: number | null;
+  delta_rendimiento_invertido: number | null;
+  delta_esfuerzo: number | null;
+  delta_nivel_frustracion: number | null;
+  por_estrato: Record<Stratum, StratumDelta>;
+}
+
+export interface WideExperimentRow {
+  experiment_id: string;
+  created_at: string;
+  completed_at: string | null;
+  completed: boolean;
+  academic_level: AcademicLevel | string;
+  ai_experience: AIExperience | string;
+  es_legitimo: boolean;
+  motivo_ilegitimo: string | null;
+  secuencia: ExperimentSequence;
+  has_block_A: boolean;
+  has_block_B: boolean;
+  has_survey_A: boolean;
+  has_survey_B: boolean;
+  is_paired_complete: boolean;
+  is_full_complete: boolean;
+  block_A: ConsolidatedBlockData | null;
+  block_B: ConsolidatedBlockData | null;
+  deltas: PairedDifferences;
+}
+
+export interface RawExperimentBundle {
+  experiment: {
+    id: string;
+    created_at: string;
+    completed_at: string | null;
+    completed: boolean;
+    academic_level: string;
+    ai_experience: string;
+    es_legitimo: boolean | null;
+    motivo_ilegitimo: string | null;
+  };
+  blocks: Array<{
+    id?: string;
+    experiment_id: string;
+    block_number: number;
+    set_id: number;
+    has_map: boolean;
+    condition_id: ConditionId;
+    total_time_ms: number;
+    exactitud_global: number;
+    exactitud_atajos: number;
+    sensibilidad: number;
+    especificidad: number;
+    exactitud_solo_clase: number;
+    mediana_latencia_ms: number;
+    es_legitimo: boolean | null;
+    motivo_ilegitimo: string | null;
+    items: ItemResponse[];
+  }>;
+  surveys: Array<{
+    experiment_id: string;
+    survey_type: 'intermediate' | 'final';
+    responses: RawTlxSurveyData;
+  }>;
+}

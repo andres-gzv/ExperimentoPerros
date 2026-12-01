@@ -265,3 +265,180 @@ SELECT
 FROM experiments e
 LEFT JOIN block_results b ON e.id = b.experiment_id
 ORDER BY e.created_at DESC, b.block_number ASC;
+
+-- ========================================================
+-- VISTA DE MÉTRICAS POR ESTRATO (cr_mr, cr_mw, cw_mr, cw_mw)
+-- ========================================================
+CREATE OR REPLACE VIEW v_metricas_por_estrato AS
+SELECT
+  ir.experiment_id,
+  ir.block_result_id,
+  ir.block_number,
+  br.has_map,
+  br.condition_id,
+  ir.estrato,
+  COUNT(*)::INT AS total_items,
+  COUNT(*) FILTER (WHERE ir.is_correct)::INT AS correct_count,
+  COUNT(*) FILTER (WHERE ir.decision = 'Aceptar')::INT AS accepted_count,
+  COUNT(*) FILTER (WHERE ir.decision = 'Rechazar')::INT AS rejected_count,
+  ROUND((COUNT(*) FILTER (WHERE ir.is_correct)::NUMERIC / NULLIF(COUNT(*), 0)) * 100, 2) AS tasa_acierto,
+  ROUND(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY ir.latency_ms)::NUMERIC, 2) AS mediana_latencia_ms,
+  ROUND(AVG(ir.latency_ms)::NUMERIC, 2) AS promedio_latencia_ms
+FROM item_responses ir
+JOIN block_results br ON br.id = ir.block_result_id
+GROUP BY ir.experiment_id, ir.block_result_id, ir.block_number, br.has_map, br.condition_id, ir.estrato;
+
+-- ========================================================
+-- VISTA CONSOLIDADA EN FORMATO ANCHO (1 fila por participante)
+-- Con mapa Grad-CAM vs. Sin mapa + Diferencias (Con mapa - Sin mapa)
+-- ========================================================
+CREATE OR REPLACE VIEW v_experimentos_ancho AS
+WITH block_sin_mapa AS (
+  SELECT DISTINCT ON (experiment_id) *
+  FROM block_results
+  WHERE has_map = FALSE
+  ORDER BY experiment_id, block_number ASC, created_at DESC
+),
+block_con_mapa AS (
+  SELECT DISTINCT ON (experiment_id) *
+  FROM block_results
+  WHERE has_map = TRUE
+  ORDER BY experiment_id, block_number ASC, created_at DESC
+),
+strata_pivot AS (
+  SELECT
+    experiment_id,
+    -- Sin mapa (has_map = FALSE)
+    MAX(tasa_acierto) FILTER (WHERE has_map = FALSE AND estrato = 'cr_mr') AS sin_mapa_cr_mr_tasa_acierto,
+    MAX(mediana_latencia_ms) FILTER (WHERE has_map = FALSE AND estrato = 'cr_mr') AS sin_mapa_cr_mr_mediana_ms,
+    MAX(promedio_latencia_ms) FILTER (WHERE has_map = FALSE AND estrato = 'cr_mr') AS sin_mapa_cr_mr_promedio_ms,
+    MAX(tasa_acierto) FILTER (WHERE has_map = FALSE AND estrato = 'cr_mw') AS sin_mapa_cr_mw_tasa_acierto,
+    MAX(mediana_latencia_ms) FILTER (WHERE has_map = FALSE AND estrato = 'cr_mw') AS sin_mapa_cr_mw_mediana_ms,
+    MAX(promedio_latencia_ms) FILTER (WHERE has_map = FALSE AND estrato = 'cr_mw') AS sin_mapa_cr_mw_promedio_ms,
+    MAX(ROUND((accepted_count::NUMERIC / NULLIF(total_items, 0)) * 100, 2)) FILTER (WHERE has_map = FALSE AND estrato = 'cr_mw') AS sin_mapa_cr_mw_espurio,
+    MAX(tasa_acierto) FILTER (WHERE has_map = FALSE AND estrato = 'cw_mr') AS sin_mapa_cw_mr_tasa_acierto,
+    MAX(mediana_latencia_ms) FILTER (WHERE has_map = FALSE AND estrato = 'cw_mr') AS sin_mapa_cw_mr_mediana_ms,
+    MAX(promedio_latencia_ms) FILTER (WHERE has_map = FALSE AND estrato = 'cw_mr') AS sin_mapa_cw_mr_promedio_ms,
+    MAX(tasa_acierto) FILTER (WHERE has_map = FALSE AND estrato = 'cw_mw') AS sin_mapa_cw_mw_tasa_acierto,
+    MAX(mediana_latencia_ms) FILTER (WHERE has_map = FALSE AND estrato = 'cw_mw') AS sin_mapa_cw_mw_mediana_ms,
+    MAX(promedio_latencia_ms) FILTER (WHERE has_map = FALSE AND estrato = 'cw_mw') AS sin_mapa_cw_mw_promedio_ms,
+    -- Con mapa Grad-CAM (has_map = TRUE)
+    MAX(tasa_acierto) FILTER (WHERE has_map = TRUE AND estrato = 'cr_mr') AS con_mapa_cr_mr_tasa_acierto,
+    MAX(mediana_latencia_ms) FILTER (WHERE has_map = TRUE AND estrato = 'cr_mr') AS con_mapa_cr_mr_mediana_ms,
+    MAX(promedio_latencia_ms) FILTER (WHERE has_map = TRUE AND estrato = 'cr_mr') AS con_mapa_cr_mr_promedio_ms,
+    MAX(tasa_acierto) FILTER (WHERE has_map = TRUE AND estrato = 'cr_mw') AS con_mapa_cr_mw_tasa_acierto,
+    MAX(mediana_latencia_ms) FILTER (WHERE has_map = TRUE AND estrato = 'cr_mw') AS con_mapa_cr_mw_mediana_ms,
+    MAX(promedio_latencia_ms) FILTER (WHERE has_map = TRUE AND estrato = 'cr_mw') AS con_mapa_cr_mw_promedio_ms,
+    MAX(ROUND((accepted_count::NUMERIC / NULLIF(total_items, 0)) * 100, 2)) FILTER (WHERE has_map = TRUE AND estrato = 'cr_mw') AS con_mapa_cr_mw_espurio,
+    MAX(tasa_acierto) FILTER (WHERE has_map = TRUE AND estrato = 'cw_mr') AS con_mapa_cw_mr_tasa_acierto,
+    MAX(mediana_latencia_ms) FILTER (WHERE has_map = TRUE AND estrato = 'cw_mr') AS con_mapa_cw_mr_mediana_ms,
+    MAX(promedio_latencia_ms) FILTER (WHERE has_map = TRUE AND estrato = 'cw_mr') AS con_mapa_cw_mr_promedio_ms,
+    MAX(tasa_acierto) FILTER (WHERE has_map = TRUE AND estrato = 'cw_mw') AS con_mapa_cw_mw_tasa_acierto,
+    MAX(mediana_latencia_ms) FILTER (WHERE has_map = TRUE AND estrato = 'cw_mw') AS con_mapa_cw_mw_mediana_ms,
+    MAX(promedio_latencia_ms) FILTER (WHERE has_map = TRUE AND estrato = 'cw_mw') AS con_mapa_cw_mw_promedio_ms
+  FROM v_metricas_por_estrato
+  GROUP BY experiment_id
+),
+surveys_by_block AS (
+  SELECT
+    experiment_id,
+    COALESCE((responses->>'block_number')::INT, CASE WHEN survey_type = 'intermediate' THEN 1 ELSE 2 END) AS block_number,
+    (responses->>'raw_tlx_score')::NUMERIC(5,2) AS raw_tlx_score,
+    (responses->>'demanda_mental')::NUMERIC(5,2) AS demanda_mental,
+    (responses->>'demanda_fisica')::NUMERIC(5,2) AS demanda_fisica,
+    (responses->>'demanda_temporal')::NUMERIC(5,2) AS demanda_temporal,
+    (responses->>'rendimiento')::NUMERIC(5,2) AS rendimiento,
+    (responses->>'rendimiento_invertido')::NUMERIC(5,2) AS rendimiento_invertido,
+    (responses->>'esfuerzo')::NUMERIC(5,2) AS esfuerzo,
+    (responses->>'nivel_frustracion')::NUMERIC(5,2) AS nivel_frustracion,
+    responses->>'comments' AS comments
+  FROM survey_responses
+)
+SELECT
+  e.id AS experiment_id,
+  e.created_at AS fecha_inicio,
+  e.completed_at,
+  e.completed,
+  e.academic_level,
+  e.ai_experience,
+  e.es_legitimo,
+  e.motivo_ilegitimo,
+  CASE
+    WHEN bsm.id IS NOT NULL AND bcm.id IS NOT NULL AND bsm.block_number = 1 THEN 'sin_mapa->con_mapa'
+    WHEN bsm.id IS NOT NULL AND bcm.id IS NOT NULL AND bcm.block_number = 1 THEN 'con_mapa->sin_mapa'
+    ELSE 'incompleto'
+  END AS secuencia,
+  (bsm.id IS NOT NULL AND bcm.id IS NOT NULL) AS is_paired_complete,
+  -- Bloque Sin Mapa
+  bsm.block_number AS sin_mapa_block_number,
+  bsm.set_id AS sin_mapa_set_id,
+  bsm.condition_id AS sin_mapa_condition_id,
+  bsm.total_time_ms AS sin_mapa_total_time_ms,
+  bsm.exactitud_global AS sin_mapa_exactitud_global,
+  bsm.exactitud_atajos AS sin_mapa_exactitud_atajos,
+  bsm.sensibilidad AS sin_mapa_sensibilidad,
+  bsm.especificidad AS sin_mapa_especificidad,
+  bsm.exactitud_solo_clase AS sin_mapa_exactitud_solo_clase,
+  bsm.mediana_latencia_ms AS sin_mapa_mediana_latencia_ms,
+  sp.sin_mapa_cr_mr_tasa_acierto, sp.sin_mapa_cr_mr_mediana_ms, sp.sin_mapa_cr_mr_promedio_ms,
+  sp.sin_mapa_cr_mw_tasa_acierto, sp.sin_mapa_cr_mw_mediana_ms, sp.sin_mapa_cr_mw_promedio_ms, sp.sin_mapa_cr_mw_espurio,
+  sp.sin_mapa_cw_mr_tasa_acierto, sp.sin_mapa_cw_mr_mediana_ms, sp.sin_mapa_cw_mr_promedio_ms,
+  sp.sin_mapa_cw_mw_tasa_acierto, sp.sin_mapa_cw_mw_mediana_ms, sp.sin_mapa_cw_mw_promedio_ms,
+  ssm.raw_tlx_score AS sin_mapa_raw_tlx_score,
+  ssm.demanda_mental AS sin_mapa_demanda_mental,
+  ssm.demanda_fisica AS sin_mapa_demanda_fisica,
+  ssm.demanda_temporal AS sin_mapa_demanda_temporal,
+  ssm.rendimiento AS sin_mapa_rendimiento,
+  ssm.rendimiento_invertido AS sin_mapa_rendimiento_invertido,
+  ssm.esfuerzo AS sin_mapa_esfuerzo,
+  ssm.nivel_frustracion AS sin_mapa_nivel_frustracion,
+  -- Bloque Con Mapa Grad-CAM
+  bcm.block_number AS con_mapa_block_number,
+  bcm.set_id AS con_mapa_set_id,
+  bcm.condition_id AS con_mapa_condition_id,
+  bcm.total_time_ms AS con_mapa_total_time_ms,
+  bcm.exactitud_global AS con_mapa_exactitud_global,
+  bcm.exactitud_atajos AS con_mapa_exactitud_atajos,
+  bcm.sensibilidad AS con_mapa_sensibilidad,
+  bcm.especificidad AS con_mapa_especificidad,
+  bcm.exactitud_solo_clase AS con_mapa_exactitud_solo_clase,
+  bcm.mediana_latencia_ms AS con_mapa_mediana_latencia_ms,
+  sp.con_mapa_cr_mr_tasa_acierto, sp.con_mapa_cr_mr_mediana_ms, sp.con_mapa_cr_mr_promedio_ms,
+  sp.con_mapa_cr_mw_tasa_acierto, sp.con_mapa_cr_mw_mediana_ms, sp.con_mapa_cr_mw_promedio_ms, sp.con_mapa_cr_mw_espurio,
+  sp.con_mapa_cw_mr_tasa_acierto, sp.con_mapa_cw_mr_mediana_ms, sp.con_mapa_cw_mr_promedio_ms,
+  sp.con_mapa_cw_mw_tasa_acierto, sp.con_mapa_cw_mw_mediana_ms, sp.con_mapa_cw_mw_promedio_ms,
+  scm.raw_tlx_score AS con_mapa_raw_tlx_score,
+  scm.demanda_mental AS con_mapa_demanda_mental,
+  scm.demanda_fisica AS con_mapa_demanda_fisica,
+  scm.demanda_temporal AS con_mapa_demanda_temporal,
+  scm.rendimiento AS con_mapa_rendimiento,
+  scm.rendimiento_invertido AS con_mapa_rendimiento_invertido,
+  scm.esfuerzo AS con_mapa_esfuerzo,
+  scm.nivel_frustracion AS con_mapa_nivel_frustracion,
+  -- Diferencias pareadas intra-sujeto (Con mapa - Sin mapa)
+  (bcm.exactitud_global - bsm.exactitud_global) AS diff_con_vs_sin_exactitud_global,
+  (bcm.exactitud_atajos - bsm.exactitud_atajos) AS diff_con_vs_sin_exactitud_atajos,
+  (sp.con_mapa_cr_mw_espurio - sp.sin_mapa_cr_mw_espurio) AS diff_con_vs_sin_cr_mw_espurio,
+  (bcm.sensibilidad - bsm.sensibilidad) AS diff_con_vs_sin_sensibilidad,
+  (bcm.especificidad - bsm.especificidad) AS diff_con_vs_sin_especificidad,
+  (bcm.exactitud_solo_clase - bsm.exactitud_solo_clase) AS diff_con_vs_sin_exactitud_solo_clase,
+  (bcm.mediana_latencia_ms - bsm.mediana_latencia_ms) AS diff_con_vs_sin_mediana_latencia_ms,
+  (bcm.total_time_ms - bsm.total_time_ms) AS diff_con_vs_sin_total_time_ms,
+  (sp.con_mapa_cr_mr_tasa_acierto - sp.sin_mapa_cr_mr_tasa_acierto) AS diff_con_vs_sin_cr_mr_tasa_acierto,
+  (sp.con_mapa_cr_mw_tasa_acierto - sp.sin_mapa_cr_mw_tasa_acierto) AS diff_con_vs_sin_cr_mw_tasa_acierto,
+  (sp.con_mapa_cw_mr_tasa_acierto - sp.sin_mapa_cw_mr_tasa_acierto) AS diff_con_vs_sin_cw_mr_tasa_acierto,
+  (sp.con_mapa_cw_mw_tasa_acierto - sp.sin_mapa_cw_mw_tasa_acierto) AS diff_con_vs_sin_cw_mw_tasa_acierto,
+  (scm.raw_tlx_score - ssm.raw_tlx_score) AS diff_con_vs_sin_raw_tlx_score,
+  (scm.demanda_mental - ssm.demanda_mental) AS diff_con_vs_sin_demanda_mental,
+  (scm.demanda_fisica - ssm.demanda_fisica) AS diff_con_vs_sin_demanda_fisica,
+  (scm.demanda_temporal - ssm.demanda_temporal) AS diff_con_vs_sin_demanda_temporal,
+  (scm.rendimiento_invertido - ssm.rendimiento_invertido) AS diff_con_vs_sin_rendimiento_invertido,
+  (scm.esfuerzo - ssm.esfuerzo) AS diff_con_vs_sin_esfuerzo,
+  (scm.nivel_frustracion - ssm.nivel_frustracion) AS diff_con_vs_sin_nivel_frustracion
+FROM experiments e
+LEFT JOIN block_sin_mapa bsm ON bsm.experiment_id = e.id
+LEFT JOIN block_con_mapa bcm ON bcm.experiment_id = e.id
+LEFT JOIN strata_pivot sp ON sp.experiment_id = e.id
+LEFT JOIN surveys_by_block ssm ON ssm.experiment_id = e.id AND ssm.block_number = bsm.block_number
+LEFT JOIN surveys_by_block scm ON scm.experiment_id = e.id AND scm.block_number = bcm.block_number
+ORDER BY e.created_at DESC;

@@ -1,5 +1,13 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { AcademicLevel, AIExperience, ConditionId, BlockResultData, RawTlxSurveyData } from '../types';
+import {
+  AcademicLevel,
+  AIExperience,
+  ConditionId,
+  BlockResultData,
+  RawTlxSurveyData,
+  RawExperimentBundle,
+  ItemResponse
+} from '../types';
 import { logBlockDataToConsole, logSurveyDataToConsole } from '../utils/debugLogger';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
@@ -641,4 +649,179 @@ export async function completeExperiment(experimentId: string): Promise<void> {
   } catch (err) {
     console.error('Error completando experimento en Supabase:', err);
   }
+}
+
+/**
+ * Obtiene todos los experimentos con sus bloques, ítems y encuestas Raw NASA-TLX
+ * para consolidación en formato ancho y análisis estadístico en /analisis.
+ * Soporta tanto Supabase como modo local/demo (localStorage).
+ */
+export async function fetchAllExperimentBundles(): Promise<RawExperimentBundle[]> {
+  if (!supabase) {
+    const localData = JSON.parse(localStorage.getItem(LOCAL_EXPERIMENTS_KEY) || '[]');
+    if (!Array.isArray(localData)) return [];
+
+    return localData.map((exp: any): RawExperimentBundle => {
+      const blocks: RawExperimentBundle['blocks'] = [];
+
+      const pushBlock = (b: any) => {
+        if (!b) return;
+        blocks.push({
+          id: b.id,
+          experiment_id: exp.id,
+          block_number: b.block_number,
+          set_id: b.set_id,
+          has_map: Boolean(b.has_map),
+          condition_id: b.condition_id,
+          total_time_ms: Number(b.total_time_ms || 0),
+          exactitud_global: b.metrics?.exactitud_global ?? b.exactitud_global ?? 0,
+          exactitud_atajos: b.metrics?.exactitud_atajos ?? b.exactitud_atajos ?? 0,
+          sensibilidad: b.metrics?.sensibilidad ?? b.sensibilidad ?? 0,
+          especificidad: b.metrics?.especificidad ?? b.especificidad ?? 0,
+          exactitud_solo_clase: b.metrics?.exactitud_solo_clase ?? b.exactitud_solo_clase ?? 0,
+          mediana_latencia_ms: b.metrics?.mediana_latencia_ms ?? b.mediana_latencia_ms ?? 0,
+          es_legitimo: b.es_legitimo ?? true,
+          motivo_ilegitimo: b.motivo_ilegitimo ?? null,
+          items: Array.isArray(b.items) ? b.items : []
+        });
+      };
+
+      if (exp.block1) pushBlock(exp.block1);
+      if (exp.block2) pushBlock(exp.block2);
+      if (Array.isArray(exp.blocks)) {
+        exp.blocks.forEach(pushBlock);
+      }
+
+      const surveys: RawExperimentBundle['surveys'] = [];
+      if (exp.survey1) {
+        surveys.push({ experiment_id: exp.id, survey_type: 'intermediate', responses: exp.survey1 });
+      }
+      if (exp.survey2) {
+        surveys.push({ experiment_id: exp.id, survey_type: 'final', responses: exp.survey2 });
+      }
+      if (exp.surveys?.intermediate?.responses) {
+        surveys.push({
+          experiment_id: exp.id,
+          survey_type: 'intermediate',
+          responses: exp.surveys.intermediate.responses
+        });
+      }
+      if (exp.surveys?.final?.responses) {
+        surveys.push({
+          experiment_id: exp.id,
+          survey_type: 'final',
+          responses: exp.surveys.final.responses
+        });
+      }
+
+      return {
+        experiment: {
+          id: exp.id,
+          created_at: exp.created_at || new Date().toISOString(),
+          completed_at: exp.completed_at || null,
+          completed: Boolean(exp.completed),
+          academic_level: exp.academic_level || 'No especificado',
+          ai_experience: exp.ai_experience || 'No especificado',
+          es_legitimo: exp.es_legitimo ?? true,
+          motivo_ilegitimo: exp.motivo_ilegitimo ?? null
+        },
+        blocks,
+        surveys
+      };
+    });
+  }
+
+  // Consulta paralela a Supabase (respetando políticas anon SELECT)
+  const [expRes, blockRes, surveyRes] = await Promise.all([
+    supabase.from('experiments').select('*').order('created_at', { ascending: false }),
+    supabase.from('block_results').select('*').order('block_number', { ascending: true }),
+    supabase.from('survey_responses').select('*')
+  ]);
+
+  if (expRes.error) throw expRes.error;
+  if (blockRes.error) throw blockRes.error;
+  if (surveyRes.error) throw surveyRes.error;
+
+  // item_responses puede superar 1000 filas; paginamos de a 1000
+  const allItems: Array<ItemResponse & { experiment_id: string; block_result_id: string }> = [];
+  const pageSize = 1000;
+  let from = 0;
+  while (true) {
+    const { data, error } = await supabase
+      .from('item_responses')
+      .select('experiment_id, block_result_id, item_index, image_id, clasificacion, certeza, estrato, decision, is_correct, latency_ms')
+      .range(from, from + pageSize - 1);
+
+    if (error) throw error;
+    if (!data || data.length === 0) break;
+    allItems.push(...(data as Array<ItemResponse & { experiment_id: string; block_result_id: string }>));
+    if (data.length < pageSize) break;
+    from += pageSize;
+  }
+
+  const itemsByBlockId = new Map<string, ItemResponse[]>();
+  for (const row of allItems) {
+    const list = itemsByBlockId.get(row.block_result_id) || [];
+    list.push({
+      item_index: Number(row.item_index),
+      image_id: row.image_id,
+      clasificacion: row.clasificacion,
+      certeza: Number(row.certeza),
+      estrato: row.estrato,
+      decision: row.decision,
+      is_correct: Boolean(row.is_correct),
+      latency_ms: Number(row.latency_ms)
+    });
+    itemsByBlockId.set(row.block_result_id, list);
+  }
+
+  const blocksByExpId = new Map<string, RawExperimentBundle['blocks']>();
+  for (const b of blockRes.data || []) {
+    const list = blocksByExpId.get(b.experiment_id) || [];
+    list.push({
+      id: b.id,
+      experiment_id: b.experiment_id,
+      block_number: Number(b.block_number),
+      set_id: Number(b.set_id),
+      has_map: Boolean(b.has_map),
+      condition_id: b.condition_id,
+      total_time_ms: Number(b.total_time_ms),
+      exactitud_global: Number(b.exactitud_global),
+      exactitud_atajos: Number(b.exactitud_atajos),
+      sensibilidad: Number(b.sensibilidad),
+      especificidad: Number(b.especificidad),
+      exactitud_solo_clase: Number(b.exactitud_solo_clase),
+      mediana_latencia_ms: Number(b.mediana_latencia_ms),
+      es_legitimo: b.es_legitimo,
+      motivo_ilegitimo: b.motivo_ilegitimo,
+      items: itemsByBlockId.get(b.id) || []
+    });
+    blocksByExpId.set(b.experiment_id, list);
+  }
+
+  const surveysByExpId = new Map<string, RawExperimentBundle['surveys']>();
+  for (const s of surveyRes.data || []) {
+    const list = surveysByExpId.get(s.experiment_id) || [];
+    list.push({
+      experiment_id: s.experiment_id,
+      survey_type: s.survey_type,
+      responses: s.responses as RawTlxSurveyData
+    });
+    surveysByExpId.set(s.experiment_id, list);
+  }
+
+  return (expRes.data || []).map(exp => ({
+    experiment: {
+      id: exp.id,
+      created_at: exp.created_at,
+      completed_at: exp.completed_at,
+      completed: Boolean(exp.completed),
+      academic_level: exp.academic_level,
+      ai_experience: exp.ai_experience,
+      es_legitimo: exp.es_legitimo,
+      motivo_ilegitimo: exp.motivo_ilegitimo
+    },
+    blocks: blocksByExpId.get(exp.id) || [],
+    surveys: surveysByExpId.get(exp.id) || []
+  }));
 }

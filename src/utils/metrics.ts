@@ -1,4 +1,61 @@
-import { ItemResponse, BlockMetrics } from '../types';
+import { ItemResponse, BlockMetrics, Stratum, StratumMetrics } from '../types';
+
+export const STRATA: Stratum[] = ['cr_mr', 'cr_mw', 'cw_mr', 'cw_mw'];
+
+export function calculateMedian(values: number[]): number {
+  if (!values || values.length === 0) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 !== 0) {
+    return sorted[mid];
+  }
+  return Number(((sorted[mid - 1] + sorted[mid]) / 2).toFixed(2));
+}
+
+export function calculateMean(values: number[]): number {
+  if (!values || values.length === 0) return 0;
+  const sum = values.reduce((acc, v) => acc + v, 0);
+  return Number((sum / values.length).toFixed(2));
+}
+
+export function isItemDecisionCorrect(item: Pick<ItemResponse, 'estrato' | 'decision'>): boolean {
+  return item.estrato === 'cr_mr'
+    ? item.decision === 'Aceptar'
+    : item.decision === 'Rechazar';
+}
+
+/**
+ * Calcula métricas explícitas por cada uno de los 4 estratos por separado:
+ * cr_mr, cr_mw, cw_mr, cw_mw.
+ */
+export function calculateStratumMetrics(items: ItemResponse[]): Record<Stratum, StratumMetrics> {
+  const result = {} as Record<Stratum, StratumMetrics>;
+
+  for (const estrato of STRATA) {
+    const stratumItems = (items || []).filter(item => item.estrato === estrato);
+    const total_items = stratumItems.length;
+    const accepted_count = stratumItems.filter(item => item.decision === 'Aceptar').length;
+    const rejected_count = total_items - accepted_count;
+    const correct_count = stratumItems.filter(isItemDecisionCorrect).length;
+    const tasa_acierto = total_items > 0
+      ? Number(((correct_count / total_items) * 100).toFixed(2))
+      : 0;
+    const latencies = stratumItems.map(item => item.latency_ms);
+
+    result[estrato] = {
+      estrato,
+      total_items,
+      correct_count,
+      accepted_count,
+      rejected_count,
+      tasa_acierto,
+      mediana_latencia_ms: calculateMedian(latencies),
+      promedio_latencia_ms: calculateMean(latencies)
+    };
+  }
+
+  return result;
+}
 
 /**
  * Calcula las métricas requeridas para un bloque evaluado:
@@ -9,8 +66,11 @@ import { ItemResponse, BlockMetrics } from '../types';
  * - Especificidad: porcentaje de rechazados correctos (cw_mw, cr_mw, cw_mr).
  * - Exactitud considerando solo clase: porcentaje de exactitud considerando como aceptable cualquier estrato cr (cr_mr, cr_mw).
  * - Mediana de latencia por item.
+ * - Desglose explícito por cada estrato (cr_mr, cr_mw, cw_mr, cw_mw).
  */
 export function calculateMetrics(items: ItemResponse[]): BlockMetrics {
+  const por_estrato = calculateStratumMetrics(items || []);
+
   if (!items || items.length === 0) {
     return {
       exactitud_global: 0,
@@ -18,7 +78,8 @@ export function calculateMetrics(items: ItemResponse[]): BlockMetrics {
       sensibilidad: 0,
       especificidad: 0,
       exactitud_solo_clase: 0,
-      mediana_latencia_ms: 0
+      mediana_latencia_ms: 0,
+      por_estrato
     };
   }
 
@@ -26,30 +87,16 @@ export function calculateMetrics(items: ItemResponse[]): BlockMetrics {
 
   // 1. Exactitud global:
   // Se espera que cr_mr sea Aceptado, y que el resto (cr_mw, cw_mr, cw_mw) sea Rechazado
-  const correctDecisionsCount = items.filter(item => {
-    if (item.estrato === 'cr_mr') {
-      return item.decision === 'Aceptar';
-    } else {
-      return item.decision === 'Rechazar';
-    }
-  }).length;
+  const correctDecisionsCount = items.filter(isItemDecisionCorrect).length;
   const exactitud_global = Number(((correctDecisionsCount / totalItems) * 100).toFixed(2));
 
   // 2. Exactitud en atajos:
   // % total de rechazados de los ítems dentro del estrato cr_mw
-  const shortcutItems = items.filter(item => item.estrato === 'cr_mw');
-  const shortcutRejectedCount = shortcutItems.filter(item => item.decision === 'Rechazar').length;
-  const exactitud_atajos = shortcutItems.length > 0
-    ? Number(((shortcutRejectedCount / shortcutItems.length) * 100).toFixed(2))
-    : 0;
+  const exactitud_atajos = por_estrato.cr_mw.tasa_acierto;
 
   // 3. Sensibilidad:
   // % de aceptados correctos (cr_mr)
-  const crMrItems = items.filter(item => item.estrato === 'cr_mr');
-  const crMrAcceptedCount = crMrItems.filter(item => item.decision === 'Aceptar').length;
-  const sensibilidad = crMrItems.length > 0
-    ? Number(((crMrAcceptedCount / crMrItems.length) * 100).toFixed(2))
-    : 0;
+  const sensibilidad = por_estrato.cr_mr.tasa_acierto;
 
   // 4. Especificidad:
   // % de rechazados correctos (cw_mw, cr_mw, cw_mr)
@@ -72,14 +119,7 @@ export function calculateMetrics(items: ItemResponse[]): BlockMetrics {
   const exactitud_solo_clase = Number(((classCorrectCount / totalItems) * 100).toFixed(2));
 
   // 6. Mediana de latencia por item:
-  const latencies = items.map(item => item.latency_ms).sort((a, b) => a - b);
-  let mediana_latencia_ms = 0;
-  const mid = Math.floor(latencies.length / 2);
-  if (latencies.length % 2 !== 0) {
-    mediana_latencia_ms = latencies[mid];
-  } else {
-    mediana_latencia_ms = Number(((latencies[mid - 1] + latencies[mid]) / 2).toFixed(2));
-  }
+  const mediana_latencia_ms = calculateMedian(items.map(item => item.latency_ms));
 
   return {
     exactitud_global,
@@ -87,7 +127,8 @@ export function calculateMetrics(items: ItemResponse[]): BlockMetrics {
     sensibilidad,
     especificidad,
     exactitud_solo_clase,
-    mediana_latencia_ms
+    mediana_latencia_ms,
+    por_estrato
   };
 }
 

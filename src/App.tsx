@@ -7,6 +7,7 @@ import { BlockIntroScreen } from './components/BlockIntroScreen';
 import { EvaluationScreen } from './components/EvaluationScreen';
 import { SurveyScreen } from './components/SurveyScreen';
 import { FinishedScreen } from './components/FinishedScreen';
+import { AnalysisScreen } from './components/AnalysisScreen';
 import { 
   AppStep, 
   AcademicLevel, 
@@ -25,6 +26,23 @@ import { clearAllSessionData } from './utils/sessionPersistence';
 import { preloadUpcomingItems } from './utils/imagePreloader';
 
 export const App: React.FC = () => {
+  const [currentPath, setCurrentPath] = useState<string>(() => window.location.pathname);
+
+  useEffect(() => {
+    const handlePopState = () => setCurrentPath(window.location.pathname);
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const navigateTo = (path: string) => {
+    if (window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+      setCurrentPath(path);
+    }
+  };
+
+  const isAnalysisRoute = currentPath === '/analisis' || currentPath.startsWith('/analisis/');
+
   // El experimento SIEMPRE inicia en 'welcome'. Si se sale o recarga la página, se pierde el progreso.
   const [step, setStep] = useState<AppStep>('welcome');
   const [isLoading, setIsLoading] = useState(false);
@@ -47,10 +65,12 @@ export const App: React.FC = () => {
   const [survey1Result, setSurvey1Result] = useState<RawTlxSurveyData | null>(null);
   const [block2Result, setBlock2Result] = useState<BlockResultData | null>(null);
 
-  // Limpiar cualquier residuo de almacenamiento local al inicializar
+  // Limpiar cualquier residuo de almacenamiento local al inicializar (solo en flujo experimental, no en /analisis)
   useEffect(() => {
-    clearAllSessionData();
-  }, []);
+    if (!isAnalysisRoute) {
+      clearAllSessionData();
+    }
+  }, [isAnalysisRoute]);
 
   // Función auxiliar para parsear condición
   const parseCondition = (cond: ConditionId): { setId: 1 | 2; hasMap: boolean } => {
@@ -76,14 +96,14 @@ export const App: React.FC = () => {
   // Advertir al usuario antes de cerrar o recargar la pestaña en medio del experimento
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (step !== 'welcome' && step !== 'finished') {
+      if (!isAnalysisRoute && step !== 'welcome' && step !== 'finished') {
         e.preventDefault();
         e.returnValue = '';
       }
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [step]);
+  }, [step, isAnalysisRoute]);
 
   // 1. De Welcome a Consent
   const handleEnter = () => {
@@ -196,14 +216,18 @@ export const App: React.FC = () => {
     }
   };
 
-  const isEvaluating = step === 'block1_eval' || step === 'block2_eval';
+  const isEvaluating = !isAnalysisRoute && (step === 'block1_eval' || step === 'block2_eval');
 
   return (
     <div className={`min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors selection:bg-blue-100 dark:selection:bg-blue-900 ${isEvaluating ? 'h-screen overflow-hidden' : ''}`}>
       <Header />
 
-      <main className={`flex-1 flex flex-col ${isEvaluating ? 'p-1 sm:p-2 min-h-0 overflow-hidden' : 'justify-center py-6'}`}>
-        {step === 'welcome' && (
+      <main className={`flex-1 flex flex-col ${isEvaluating ? 'p-1 sm:p-2 min-h-0 overflow-hidden' : isAnalysisRoute ? 'py-4' : 'justify-center py-6'}`}>
+        {isAnalysisRoute ? (
+          <AnalysisScreen onBackToExperiment={() => navigateTo('/')} />
+        ) : (
+          <>
+            {step === 'welcome' && (
           <WelcomeScreen onEnter={handleEnter} />
         )}
 
@@ -275,12 +299,14 @@ export const App: React.FC = () => {
           />
         )}
 
-        {step === 'finished' && (
-          <FinishedScreen
-            experimentId={experimentId}
-            block1Result={block1Result}
-            block2Result={block2Result}
-          />
+            {step === 'finished' && (
+              <FinishedScreen
+                experimentId={experimentId}
+                block1Result={block1Result}
+                block2Result={block2Result}
+              />
+            )}
+          </>
         )}
       </main>
 
