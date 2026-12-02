@@ -43,6 +43,16 @@ export const ConsentScreen: React.FC<Props> = ({ onContinue }) => {
               <li>
                 <strong className="text-slate-800 dark:text-slate-100">Privacidad y datos:</strong> Tu participación es completamente voluntaria y puedes abandonar en cualquier momento sin consecuencias. Los datos recopilados son estrictamente anónimos y consisten únicamente en tus respuestas, tiempos de reacción, las encuestas de carga mental y una breve caracterización inicial. No se almacena información que permita identificarte.
               </li>
+              <li>
+                <strong className="text-slate-800 dark:text-slate-100">Responsable y uso de los datos:</strong> Estudio académico conducido por Andrés González, Escuela de Ingeniería Informática, Universidad de Valparaíso. Contacto:{' '}
+                <a
+                  href="mailto:andres.gonzalezvi@postgrado.uv.cl"
+                  className="text-blue-700 dark:text-blue-400 underline hover:text-blue-800 dark:hover:text-blue-300"
+                >
+                  andrés.gonzalezvi@postgrado.uv.cl
+                </a>
+                . Los datos anónimos se emplean exclusivamente con fines de investigación y docencia; si abandonas antes de finalizar, tu sesión no se utiliza para análisis final.
+              </li>
             </ul>
           </div>
 
