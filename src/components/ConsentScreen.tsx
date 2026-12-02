@@ -49,7 +49,7 @@ export const ConsentScreen: React.FC<Props> = ({ onContinue }) => {
                   href="mailto:andres.gonzalezvi@postgrado.uv.cl"
                   className="text-blue-700 dark:text-blue-400 underline hover:text-blue-800 dark:hover:text-blue-300"
                 >
-                  andrés.gonzalezvi@postgrado.uv.cl
+                  andres.gonzalezvi@postgrado.uv.cl
                 </a>
                 . Los datos anónimos se emplean exclusivamente con fines de investigación y docencia; si abandonas antes de finalizar, tu sesión no se utiliza para análisis final.
               </li>
@@ -57,13 +57,12 @@ export const ConsentScreen: React.FC<Props> = ({ onContinue }) => {
           </div>
 
           {/* Casilla de verificación requerida */}
-          <div 
+          <div
             onClick={() => setAccepted(!accepted)}
-            className={`p-4 rounded-xl border-2 transition-all cursor-pointer flex items-start gap-3 select-none ${
-              accepted 
-                ? 'bg-blue-50/70 dark:bg-blue-950/60 border-blue-600 dark:border-blue-500 text-blue-950 dark:text-blue-100' 
+            className={`p-4 rounded-xl border-2 transition-all cursor-pointer flex items-start gap-3 select-none ${accepted
+                ? 'bg-blue-50/70 dark:bg-blue-950/60 border-blue-600 dark:border-blue-500 text-blue-950 dark:text-blue-100'
                 : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 text-slate-700 dark:text-slate-300'
-            }`}
+              }`}
           >
             <div className="pt-0.5 flex-shrink-0">
               {accepted ? (
@@ -82,11 +81,10 @@ export const ConsentScreen: React.FC<Props> = ({ onContinue }) => {
             <button
               onClick={onContinue}
               disabled={!accepted}
-              className={`inline-flex items-center gap-2.5 px-7 py-3 rounded-xl font-medium text-sm transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${
-                accepted
+              className={`inline-flex items-center gap-2.5 px-7 py-3 rounded-xl font-medium text-sm transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${accepted
                   ? 'bg-blue-900 hover:bg-blue-800 text-white shadow-md active:scale-[0.99] cursor-pointer'
                   : 'bg-slate-200 text-slate-400 cursor-not-allowed'
-              }`}
+                }`}
             >
               <span>Continuar</span>
               <ArrowRight className="w-4 h-4" />
