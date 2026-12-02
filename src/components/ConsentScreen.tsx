@@ -41,17 +41,16 @@ export const ConsentScreen: React.FC<Props> = ({ onContinue }) => {
                 <strong className="text-slate-800 dark:text-slate-100">Requisitos:</strong> Ser mayor de 18 años y contar con visión normal o corregida.
               </li>
               <li>
-                <strong className="text-slate-800 dark:text-slate-100">Privacidad y datos:</strong> Tu participación es completamente voluntaria y puedes abandonar en cualquier momento sin consecuencias. Los datos recopilados son estrictamente anónimos y consisten únicamente en tus respuestas, tiempos de reacción, las encuestas de carga mental y una breve caracterización inicial. No se almacena información que permita identificarte.
+                <strong className="text-slate-800 dark:text-slate-100">Privacidad y datos:</strong> Tu participación es voluntaria y puedes abandonar en cualquier momento sin consecuencias; las sesiones incompletas no se consideran para el análisis final. Los datos recopilados son anónimos (respuestas, tiempos de reacción, encuestas de carga mental y caracterización inicial), no permiten identificarte y se usan exclusivamente con fines de investigación y docencia.
               </li>
               <li>
-                <strong className="text-slate-800 dark:text-slate-100">Responsable y uso de los datos:</strong> Estudio académico conducido por Andrés González, Escuela de Ingeniería Informática, Universidad de Valparaíso. Contacto:{' '}
+                <strong className="text-slate-800 dark:text-slate-100">Responsable y uso de los datos:</strong> Estudio académico conducido por Andrés González, Escuela de Ingeniería Informática, Universidad de Valparaíso. Consultas:{' '}
                 <a
                   href="mailto:andres.gonzalezvi@postgrado.uv.cl"
                   className="text-blue-700 dark:text-blue-400 underline hover:text-blue-800 dark:hover:text-blue-300"
                 >
                   andres.gonzalezvi@postgrado.uv.cl
                 </a>
-                . Los datos anónimos se emplean exclusivamente con fines de investigación y docencia; si abandonas antes de finalizar, tu sesión no se utiliza para análisis final.
               </li>
             </ul>
           </div>
@@ -60,8 +59,8 @@ export const ConsentScreen: React.FC<Props> = ({ onContinue }) => {
           <div
             onClick={() => setAccepted(!accepted)}
             className={`p-4 rounded-xl border-2 transition-all cursor-pointer flex items-start gap-3 select-none ${accepted
-                ? 'bg-blue-50/70 dark:bg-blue-950/60 border-blue-600 dark:border-blue-500 text-blue-950 dark:text-blue-100'
-                : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 text-slate-700 dark:text-slate-300'
+              ? 'bg-blue-50/70 dark:bg-blue-950/60 border-blue-600 dark:border-blue-500 text-blue-950 dark:text-blue-100'
+              : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 text-slate-700 dark:text-slate-300'
               }`}
           >
             <div className="pt-0.5 flex-shrink-0">
@@ -82,8 +81,8 @@ export const ConsentScreen: React.FC<Props> = ({ onContinue }) => {
               onClick={onContinue}
               disabled={!accepted}
               className={`inline-flex items-center gap-2.5 px-7 py-3 rounded-xl font-medium text-sm transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${accepted
-                  ? 'bg-blue-900 hover:bg-blue-800 text-white shadow-md active:scale-[0.99] cursor-pointer'
-                  : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                ? 'bg-blue-900 hover:bg-blue-800 text-white shadow-md active:scale-[0.99] cursor-pointer'
+                : 'bg-slate-200 text-slate-400 cursor-not-allowed'
                 }`}
             >
               <span>Continuar</span>
