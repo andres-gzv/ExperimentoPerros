@@ -66,7 +66,7 @@ export const BlockIntroScreen: React.FC<Props> = ({
                     <X className="w-3.5 h-3.5 stroke-[3] text-rose-600 dark:text-rose-400" /> Rechazar (tecla R)
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-400">
-                    Si la raza no coincide, <strong>O si el foco principal del mapa recae en el fondo u otros objetos.</strong>.
+                    Si la raza no coincide, <strong>O si el foco principal del mapa recae en el fondo u otros objetos.</strong>
                   </p>
                 </div>
               </div>
