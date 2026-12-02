@@ -13,7 +13,7 @@ export const WelcomeScreen: React.FC<Props> = ({ onEnter }) => {
         <div className="bg-gradient-to-r from-blue-950 via-blue-900 to-indigo-900 px-8 py-10 text-white text-center relative overflow-hidden">
           <div className="absolute -right-12 -top-12 w-48 h-48 bg-blue-500/10 rounded-full blur-2xl" />
           <div className="absolute -left-12 -bottom-12 w-48 h-48 bg-indigo-500/10 rounded-full blur-2xl" />
-          
+
           <span className="inline-block px-3 py-1 bg-blue-800/60 border border-blue-400/30 rounded-full text-xs font-medium tracking-wide uppercase mb-3">
             Investigación Académica
           </span>
@@ -43,19 +43,16 @@ export const WelcomeScreen: React.FC<Props> = ({ onEnter }) => {
             <div className="bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 rounded-xl p-4 text-center">
               <Eye className="w-6 h-6 text-blue-700 dark:text-blue-400 mx-auto mb-2" />
               <div className="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider font-medium">Tarea</div>
-              <div className="text-sm font-semibold text-slate-800 dark:text-slate-100 mt-1">Aceptar o Rechazar</div>
+              <div className="text-sm font-semibold text-slate-800 dark:text-slate-100 mt-1">Aceptar o Rechazar predicción </div>
             </div>
           </div>
 
           <div className="prose prose-slate max-w-none text-slate-600 dark:text-slate-300 text-sm leading-relaxed space-y-3">
             <p>
-              Bienvenido/a a la plataforma del experimento. A través de esta prueba evaluaremos cómo las personas
-              analizan e interpretan las predicciones entregadas por sistemas de inteligencia artificial en tareas de
-              clasificación visual.
+              Bienvenido/a a la plataforma del estudio. A través de esta actividad evaluaremos cómo las personas analizan e interpretan las predicciones entregadas por un modelo de clasificación de imágenes.
             </p>
             <p>
-              Tu colaboración es fundamental para comprender el impacto de las explicaciones y atajos de aprendizaje en
-              la toma de decisiones. Al presionar el botón a continuación accederás al consentimiento informado.
+              Tu participación ayuda a comprender cómo se toman decisiones frente a las salidas de modelos automáticos. Al presionar Entrar, accederás al consentimiento informado antes de comenzar.
             </p>
           </div>
 
