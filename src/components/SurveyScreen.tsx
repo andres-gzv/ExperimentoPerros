@@ -243,6 +243,7 @@ export const SurveyScreen: React.FC<Props> = ({
                       max={100}
                       step={5}
                       value={displayVal}
+                      onPointerDown={(e) => handleSliderChange(q.id, Number((e.target as HTMLInputElement).value))}
                       onChange={(e) => handleSliderChange(q.id, Number(e.target.value))}
                       className="w-full h-2.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-400"
                     />
