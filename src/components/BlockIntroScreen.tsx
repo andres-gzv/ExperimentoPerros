@@ -1,13 +1,13 @@
 import React from 'react';
-import { 
-  ArrowRight, 
-  Eye, 
-  Flame, 
-  BookImage, 
-  Check, 
-  X, 
-  Award, 
-  Percent, 
+import {
+  ArrowRight,
+  Eye,
+  Flame,
+  BookImage,
+  Check,
+  X,
+  Award,
+  Percent,
   Clock
 } from 'lucide-react';
 
@@ -25,7 +25,7 @@ export const BlockIntroScreen: React.FC<Props> = ({
   return (
     <div className="max-w-3xl mx-auto px-4 py-4 sm:py-6">
       <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 overflow-hidden transition-colors">
-        
+
         {/* Encabezado compacto (sin revelar condición) */}
         <div className="px-6 py-4 bg-slate-900 dark:bg-slate-950 text-white flex items-center justify-between border-b border-slate-800">
           <div>
@@ -50,14 +50,14 @@ export const BlockIntroScreen: React.FC<Props> = ({
               <p className="text-slate-600 dark:text-slate-300 leading-snug">
                 El mapa térmico (<span className="text-red-600 dark:text-red-400 font-bold">rojo/amarillo</span>) muestra en qué zonas se enfocó la IA. Tu decisión depende <strong>tanto de la raza predicha como de la justificación del mapa</strong>:
               </p>
-              
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                 <div className="bg-white dark:bg-slate-900 p-3 rounded-lg border border-emerald-300 dark:border-emerald-700/60 space-y-1">
                   <div className="flex items-center gap-1.5 text-emerald-800 dark:text-emerald-300 font-bold text-xs uppercase">
                     <Check className="w-3.5 h-3.5 stroke-[3] text-emerald-600 dark:text-emerald-400" /> Aceptar (tecla A)
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-400">
-                    Solo si la raza coincide con la referencia <strong>Y</strong> el mapa se enfoca en el perro.
+                    Solo si la raza coincide con la referencia <strong>Y</strong> el foco principal del mapa está sobre el perro.
                   </p>
                 </div>
 
@@ -66,7 +66,7 @@ export const BlockIntroScreen: React.FC<Props> = ({
                     <X className="w-3.5 h-3.5 stroke-[3] text-rose-600 dark:text-rose-400" /> Rechazar (tecla R)
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-400">
-                    Si la raza no coincide, <strong>O si el mapa mira el fondo/objetos ajenos</strong> (atajo inválido).
+                    Si la raza no coincide, <strong>O si el foco principal del mapa recae en el fondo u otros objetos.</strong>.
                   </p>
                 </div>
               </div>
@@ -147,7 +147,7 @@ export const BlockIntroScreen: React.FC<Props> = ({
                   <BookImage className="w-3 h-3 text-emerald-400" /> {hasMap ? '4' : '3'}. Referencia
                 </div>
                 <div className="h-14 mt-1 bg-emerald-950/30 rounded flex items-center justify-center text-[10px] text-emerald-300 border border-emerald-600/20">
-                  Foto prototipo
+                  Foto referencia de raza predicha
                 </div>
               </div>
             </div>

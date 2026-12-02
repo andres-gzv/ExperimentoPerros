@@ -37,17 +37,17 @@ export const WelcomeScreen: React.FC<Props> = ({ onEnter }) => {
             <div className="bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 rounded-xl p-4 text-center">
               <BookOpen className="w-6 h-6 text-blue-700 dark:text-blue-400 mx-auto mb-2" />
               <div className="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider font-medium">Estructura</div>
-              <div className="text-sm font-semibold text-slate-800 dark:text-slate-100 mt-1">2 bloques de 30 imágenes</div>
+              <div className="text-sm font-semibold text-slate-800 dark:text-slate-100 mt-1">2 bloques<br />de 30 imágenes</div>
             </div>
 
             <div className="bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 rounded-xl p-4 text-center">
               <Eye className="w-6 h-6 text-blue-700 dark:text-blue-400 mx-auto mb-2" />
               <div className="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider font-medium">Tarea</div>
-              <div className="text-sm font-semibold text-slate-800 dark:text-slate-100 mt-1">Aceptar o Rechazar predicción </div>
+              <div className="text-sm font-semibold text-slate-800 dark:text-slate-100 mt-1">Aceptar o Rechazar<br />predicción </div>
             </div>
           </div>
 
-          <div className="prose prose-slate max-w-none text-slate-600 dark:text-slate-300 text-sm leading-relaxed space-y-3">
+          <div className="prose prose-slate max-w-none text-slate-600 dark:text-slate-300 text-sm leading-relaxed space-y-3 text-center">
             <p>
               Bienvenido/a a la plataforma del estudio. A través de esta actividad evaluaremos cómo las personas analizan e interpretan las predicciones entregadas por un modelo de clasificación de imágenes.
             </p>

@@ -63,16 +63,14 @@ export const ProfileScreen: React.FC<Props> = ({ onSubmit, isLoading = false }) 
                     key={level}
                     type="button"
                     onClick={() => setAcademicLevel(level)}
-                    className={`w-full text-left p-3.5 rounded-xl border-2 transition-all flex items-center justify-between cursor-pointer ${
-                      isSelected
+                    className={`w-full text-left p-3.5 rounded-xl border-2 transition-all flex items-center justify-between cursor-pointer ${isSelected
                         ? 'border-blue-700 dark:border-blue-500 bg-blue-50/80 dark:bg-blue-950/60 text-blue-950 dark:text-blue-100 font-medium'
                         : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300'
-                    }`}
+                      }`}
                   >
                     <span className="text-sm">{level}</span>
-                    <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-                      isSelected ? 'border-blue-700 bg-blue-700 dark:border-blue-500 dark:bg-blue-500' : 'border-slate-300 dark:border-slate-600'
-                    }`}>
+                    <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${isSelected ? 'border-blue-700 bg-blue-700 dark:border-blue-500 dark:bg-blue-500' : 'border-slate-300 dark:border-slate-600'
+                      }`}>
                       {isSelected && <span className="w-1.5 h-1.5 bg-white rounded-full" />}
                     </span>
                   </button>
@@ -97,16 +95,14 @@ export const ProfileScreen: React.FC<Props> = ({ onSubmit, isLoading = false }) 
                     key={exp}
                     type="button"
                     onClick={() => setAiExperience(exp)}
-                    className={`w-full text-left p-3.5 rounded-xl border-2 transition-all flex items-center justify-between cursor-pointer ${
-                      isSelected
+                    className={`w-full text-left p-3.5 rounded-xl border-2 transition-all flex items-center justify-between cursor-pointer ${isSelected
                         ? 'border-blue-700 dark:border-blue-500 bg-blue-50/80 dark:bg-blue-950/60 text-blue-950 dark:text-blue-100 font-medium'
                         : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300'
-                    }`}
+                      }`}
                   >
                     <span className="text-sm">{exp}</span>
-                    <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-                      isSelected ? 'border-blue-700 bg-blue-700 dark:border-blue-500 dark:bg-blue-500' : 'border-slate-300 dark:border-slate-600'
-                    }`}>
+                    <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${isSelected ? 'border-blue-700 bg-blue-700 dark:border-blue-500 dark:bg-blue-500' : 'border-slate-300 dark:border-slate-600'
+                      }`}>
                       {isSelected && <span className="w-1.5 h-1.5 bg-white rounded-full" />}
                     </span>
                   </button>
@@ -120,13 +116,12 @@ export const ProfileScreen: React.FC<Props> = ({ onSubmit, isLoading = false }) 
             <button
               type="submit"
               disabled={!canProceed || isLoading}
-              className={`inline-flex items-center gap-2.5 px-7 py-3 rounded-xl font-medium text-sm transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${
-                canProceed && !isLoading
+              className={`inline-flex items-center gap-2.5 px-7 py-3 rounded-xl font-medium text-sm transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${canProceed && !isLoading
                   ? 'bg-blue-900 hover:bg-blue-800 dark:bg-blue-800 dark:hover:bg-blue-700 text-white shadow-md active:scale-[0.99] cursor-pointer'
                   : 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-600 cursor-not-allowed'
-              }`}
+                }`}
             >
-              <span>{isLoading ? 'Cargando bloque...' : 'Comenzar primer bloque'}</span>
+              <span>{isLoading ? 'Cargando...' : 'Continuar'}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
