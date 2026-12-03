@@ -12,13 +12,14 @@ import {
   AppStep, 
   AcademicLevel, 
   AIExperience, 
+  DogBreedKnowledge,
   ConditionId, 
   ImageItemConfig, 
   BlockResultData,
   RawTlxSurveyData
 } from './types';
 import { 
-  getLeastTestedCondition, 
+  claimNextCondition, 
   saveCompleteExperimentSession 
 } from './services/supabase';
 import { loadSetConfig } from './services/setLoader';
@@ -50,6 +51,7 @@ export const App: React.FC = () => {
   // Perfil del participante (en memoria)
   const [academicLevel, setAcademicLevel] = useState<AcademicLevel | null>(null);
   const [aiExperience, setAiExperience] = useState<AIExperience | null>(null);
+  const [dogBreedKnowledge, setDogBreedKnowledge] = useState<DogBreedKnowledge | null>(null);
   const [experimentId, setExperimentId] = useState<string>('');
 
   // Condiciones asignadas
@@ -115,21 +117,23 @@ export const App: React.FC = () => {
     setStep('profile');
   };
 
-  // 3. De Profile a Bloque 1 (determinación de condición sin escribir en BD aún)
+  // 3. De Profile a Bloque 1 (reclama estrato en BD, incrementa contador en 1 y guarda en pending_experiments)
   const handleProfileSubmit = async (
     level: AcademicLevel,
-    experience: AIExperience
+    experience: AIExperience,
+    breedKnowledge: DogBreedKnowledge
   ) => {
     setIsLoading(true);
     try {
-      // Obtener condición con menos pruebas en la BD para el Bloque 1
-      const chosenCond1 = await getLeastTestedCondition();
+      const generatedId = crypto.randomUUID();
+      // Limpia pendientes expirados (>35 min), asigna estrato menos evaluado, incrementa +1 y registra en pending_experiments
+      const chosenCond1 = await claimNextCondition(generatedId);
       const chosenCond2 = getOppositeCondition(chosenCond1);
 
-      const generatedId = crypto.randomUUID();
       setExperimentId(generatedId);
       setAcademicLevel(level);
       setAiExperience(experience);
+      setDogBreedKnowledge(breedKnowledge);
       setBlock1Condition(chosenCond1);
       setBlock2Condition(chosenCond2);
 
@@ -189,6 +193,7 @@ export const App: React.FC = () => {
       if (
         academicLevel &&
         aiExperience &&
+        dogBreedKnowledge &&
         block1Condition &&
         block2Condition &&
         block1Result &&
@@ -200,6 +205,7 @@ export const App: React.FC = () => {
           experimentId,
           academicLevel,
           aiExperience,
+          dogBreedKnowledge,
           block1Condition,
           block2Condition,
           block1Result,

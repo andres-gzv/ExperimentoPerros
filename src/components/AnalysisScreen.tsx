@@ -322,7 +322,8 @@ export const AnalysisScreen: React.FC<Props> = ({ onBackToExperiment }) => {
 
     return {
       byAcademicLevel: groupBy(r => String(r.academic_level)),
-      byAiExperience: groupBy(r => String(r.ai_experience))
+      byAiExperience: groupBy(r => String(r.ai_experience)),
+      byDogBreedKnowledge: groupBy(r => String(r.dog_breed_knowledge || 'No especificado'))
     };
   }, [pairedRows]);
 
@@ -843,6 +844,39 @@ export const AnalysisScreen: React.FC<Props> = ({ onBackToExperiment }) => {
                 </table>
               </div>
             </div>
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden lg:col-span-2">
+              <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Exploratorio por Conocimiento en Razas de Perros (Δ Con − Sin)
+                </h3>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 uppercase">
+                    <tr>
+                      <th className="px-4 py-2">Conocimiento en Razas</th>
+                      <th className="px-3 py-2">n</th>
+                      <th className="px-3 py-2">ΔExac</th>
+                      <th className="px-3 py-2">Δcr_mw</th>
+                      <th className="px-3 py-2">ΔLat</th>
+                      <th className="px-3 py-2">ΔTLX</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono">
+                    {profileAnalysis.byDogBreedKnowledge.map(g => (
+                      <tr key={g.label}>
+                        <td className="px-4 py-2 font-sans font-medium">{g.label}</td>
+                        <td className="px-3 py-2">{g.n}</td>
+                        <td className="px-3 py-2">{formatSigned2(g.deltaExac, '%')}</td>
+                        <td className="px-3 py-2">{formatSigned2(g.deltaAtajos, '%')}</td>
+                        <td className="px-3 py-2">{formatSigned2(g.deltaLat, ' ms')}</td>
+                        <td className="px-3 py-2">{formatSigned2(g.deltaTlx)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </div>
       ) : activeTab === 'strata' ? (
@@ -1001,7 +1035,7 @@ export const AnalysisScreen: React.FC<Props> = ({ onBackToExperiment }) => {
                           {r.es_legitimo ? 'Legítimo' : 'Ilegítimo'}
                         </span>
                       </td>
-                      <td className="px-3 py-2.5 max-w-[160px] truncate" title={`${r.academic_level} · ${r.ai_experience}`}>
+                      <td className="px-3 py-2.5 max-w-[160px] truncate" title={`${r.academic_level} · ${r.ai_experience} · ${r.dog_breed_knowledge}`}>
                         {r.academic_level}
                       </td>
                       <td className="px-3 py-2.5 font-mono">

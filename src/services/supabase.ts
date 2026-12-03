@@ -2,6 +2,7 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import {
   AcademicLevel,
   AIExperience,
+  DogBreedKnowledge,
   ConditionId,
   BlockResultData,
   RawTlxSurveyData,
@@ -34,7 +35,9 @@ export const isSupabaseConnected = (): boolean => isConfigured;
 // Local fallback and emergency backup storage keys
 const LOCAL_COUNTERS_KEY = 'exp_condition_counters';
 const LOCAL_EXPERIMENTS_KEY = 'exp_experiments_data';
+const LOCAL_PENDING_KEY = 'exp_pending_experiments';
 const BACKUP_PREFIX = 'exp_backup_';
+const PENDING_EXPIRATION_MS = 35 * 60 * 1000; // 35 minutos
 
 /**
  * Función de reintento automático con retroceso exponencial
@@ -158,6 +161,113 @@ export async function getLeastTestedCondition(): Promise<ConditionId> {
 }
 
 /**
+ * Limpia corridas pendientes expiradas (> 35 minutos), descuenta 1 al contador de cada estrato
+ * expirado, asigna el estrato menos evaluado para el Bloque 1, incrementa su contador en 1
+ * inmediatamente y guarda el ID en `pending_experiments`.
+ *
+ * Optimizado a 1 sola llamada RPC atómica `claim_next_condition`.
+ */
+export async function claimNextCondition(experimentId: string): Promise<ConditionId> {
+  const allConditions: ConditionId[] = [
+    'set1_con_mapa',
+    'set1_sin_mapa',
+    'set2_con_mapa',
+    'set2_sin_mapa'
+  ];
+
+  if (!supabase) {
+    const localCounters = getLocalCounters();
+    const now = Date.now();
+    let pendingList: Array<{ experiment_id: string; condition_id: ConditionId; created_at: number }> = [];
+    try {
+      pendingList = JSON.parse(localStorage.getItem(LOCAL_PENDING_KEY) || '[]');
+    } catch {
+      pendingList = [];
+    }
+
+    const activePending: typeof pendingList = [];
+    for (const item of pendingList) {
+      if (now - item.created_at > PENDING_EXPIRATION_MS) {
+        localCounters[item.condition_id] = Math.max(0, (localCounters[item.condition_id] || 0) - 1);
+      } else {
+        activePending.push(item);
+      }
+    }
+
+    const counts = allConditions.map(c => ({ id: c, count: localCounters[c] || 0 }));
+    const minCount = Math.min(...counts.map(c => c.count));
+    const candidates = counts.filter(c => c.count === minCount).map(c => c.id);
+    const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+
+    localCounters[chosen] = (localCounters[chosen] || 0) + 1;
+    saveLocalCounters(localCounters);
+
+    activePending.push({ experiment_id: experimentId, condition_id: chosen, created_at: now });
+    localStorage.setItem(LOCAL_PENDING_KEY, JSON.stringify(activePending));
+    return chosen;
+  }
+
+  try {
+    return await withRetry(async () => {
+      // 1. Intento óptimo: 1 sola llamada RPC atómica en base de datos
+      const { data: rpcCond, error: rpcError } = await supabase.rpc('claim_next_condition', {
+        p_experiment_id: experimentId
+      });
+
+      if (!rpcError && rpcCond && allConditions.includes(rpcCond as ConditionId)) {
+        return rpcCond as ConditionId;
+      }
+
+      // 2. Fallback si la RPC aún no ha sido creada en Supabase
+      const cutoffIso = new Date(Date.now() - PENDING_EXPIRATION_MS).toISOString();
+      const { data: expiredRows } = await supabase
+        .from('pending_experiments')
+        .delete()
+        .lt('created_at', cutoffIso)
+        .select('condition_id');
+
+      if (expiredRows && expiredRows.length > 0) {
+        const expiredByCond: Partial<Record<ConditionId, number>> = {};
+        for (const row of expiredRows) {
+          const cond = row.condition_id as ConditionId;
+          expiredByCond[cond] = (expiredByCond[cond] || 0) + 1;
+        }
+        const { data: currentCounters } = await supabase
+          .from('block_condition_counters')
+          .select('id, count');
+
+        if (currentCounters) {
+          await Promise.all(
+            Object.entries(expiredByCond).map(([cond, qty]) => {
+              const existing = currentCounters.find(c => c.id === cond);
+              const nextVal = Math.max(0, (existing?.count || 0) - (qty || 0));
+              return supabase
+                .from('block_condition_counters')
+                .update({ count: nextVal, updated_at: new Date().toISOString() })
+                .eq('id', cond);
+            })
+          );
+        }
+      }
+
+      const chosen = await getLeastTestedCondition();
+      await Promise.all([
+        incrementConditionCounter(chosen),
+        supabase.from('pending_experiments').insert({
+          experiment_id: experimentId,
+          condition_id: chosen
+        })
+      ]);
+
+      return chosen;
+    });
+  } catch (err) {
+    console.warn('Fallback al reclamar condición:', err);
+    return allConditions[Math.floor(Math.random() * allConditions.length)];
+  }
+}
+
+/**
  * Incrementa el contador de pruebas para una condición específica.
  */
 export async function incrementConditionCounter(conditionId: ConditionId): Promise<void> {
@@ -196,6 +306,7 @@ export interface CompleteExperimentPayload {
   experimentId: string;
   academicLevel: AcademicLevel;
   aiExperience: AIExperience;
+  dogBreedKnowledge: DogBreedKnowledge;
   block1Condition: ConditionId;
   block2Condition: ConditionId;
   block1Result: BlockResultData;
@@ -208,16 +319,14 @@ export interface CompleteExperimentPayload {
 
 /**
  * Guarda el experimento completo en la base de datos de una sola vez cuando el participante
- * finaliza la totalidad del estudio.
- * 
- * Incrementa el contador de condiciones ÚNICAMENTE para la condición del Bloque 1,
- * ya que la condición del Bloque 2 depende determinísticamente de la primera.
+ * finaliza la totalidad del estudio y elimina su ID de `pending_experiments`.
  */
 export async function saveCompleteExperimentSession(payload: CompleteExperimentPayload): Promise<void> {
   const {
     experimentId,
     academicLevel,
     aiExperience,
+    dogBreedKnowledge,
     block1Condition,
     block1Result,
     block2Result,
@@ -252,6 +361,7 @@ export async function saveCompleteExperimentSession(payload: CompleteExperimentP
       id: experimentId,
       academic_level: academicLevel,
       ai_experience: aiExperience,
+      dog_breed_knowledge: dogBreedKnowledge,
       completed: true,
       es_legitimo: esLegitimoGlobal,
       motivo_ilegitimo: motivoGlobal,
@@ -264,20 +374,30 @@ export async function saveCompleteExperimentSession(payload: CompleteExperimentP
     });
     localStorage.setItem(LOCAL_EXPERIMENTS_KEY, JSON.stringify(localData));
 
-    // Incrementar únicamente el contador del Bloque 1
-    await incrementConditionCounter(block1Condition);
+    // Eliminar de pendientes; si ya había expirado y se descontó, re-incrementar
+    try {
+      const pendingList: Array<{ experiment_id: string }> = JSON.parse(localStorage.getItem(LOCAL_PENDING_KEY) || '[]');
+      const filtered = pendingList.filter(p => p.experiment_id !== experimentId);
+      localStorage.setItem(LOCAL_PENDING_KEY, JSON.stringify(filtered));
+      if (filtered.length === pendingList.length) {
+        await incrementConditionCounter(block1Condition);
+      }
+    } catch {
+      // ignorar
+    }
     return;
   }
 
   try {
     await withRetry(async () => {
-      // 1. Insertar experimento completado con flags de calidad
+      // 1. Insertar experimento completado con perfilamiento y flags de calidad
       const { error: expError } = await supabase
         .from('experiments')
         .insert({
           id: experimentId,
           academic_level: academicLevel,
           ai_experience: aiExperience,
+          dog_breed_knowledge: dogBreedKnowledge,
           completed: true,
           completed_at: new Date().toISOString(),
           es_legitimo: esLegitimoGlobal,
@@ -286,11 +406,29 @@ export async function saveCompleteExperimentSession(payload: CompleteExperimentP
 
       if (expError) throw expError;
 
-      // 2. Insertar Bloque 1
       const block1Id = crypto.randomUUID();
-      const { error: b1Error } = await supabase
-        .from('block_results')
-        .insert({
+      const block2Id = crypto.randomUUID();
+
+      // 2. Insertar ambos bloques, ambas encuestas y resolver pending_experiments en paralelo
+      const resolvePendingPromise = (async () => {
+        const { error: rpcErr } = await supabase.rpc('resolve_pending_experiment', {
+          p_experiment_id: experimentId,
+          p_condition_id: block1Condition
+        });
+        if (rpcErr) {
+          const { data: deletedRows } = await supabase
+            .from('pending_experiments')
+            .delete()
+            .eq('experiment_id', experimentId)
+            .select('experiment_id');
+          if (!deletedRows || deletedRows.length === 0) {
+            await incrementConditionCounter(block1Condition);
+          }
+        }
+      })();
+
+      const [b1Res, b2Res, s1Res, s2Res] = await Promise.all([
+        supabase.from('block_results').insert({
           id: block1Id,
           experiment_id: experimentId,
           block_number: 1,
@@ -306,42 +444,8 @@ export async function saveCompleteExperimentSession(payload: CompleteExperimentP
           mediana_latencia_ms: block1Result.metrics.mediana_latencia_ms,
           es_legitimo: b1Legitimo,
           motivo_ilegitimo: block1Result.motivo_ilegitimo || null
-        });
-
-      if (b1Error) throw b1Error;
-
-      // 3. Insertar respuestas de ítems del Bloque 1
-      const itemsB1 = block1Result.items.map(item => ({
-        experiment_id: experimentId,
-        block_result_id: block1Id,
-        block_number: 1,
-        item_index: item.item_index,
-        image_id: item.image_id,
-        clasificacion: item.clasificacion,
-        certeza: item.certeza,
-        estrato: item.estrato,
-        decision: item.decision,
-        is_correct: item.is_correct,
-        latency_ms: item.latency_ms
-      }));
-      const { error: items1Error } = await supabase.from('item_responses').insert(itemsB1);
-      if (items1Error) throw items1Error;
-
-      // 4. Insertar Encuesta Intermedia (Bloque 1)
-      const { error: s1Error } = await supabase
-        .from('survey_responses')
-        .insert({
-          experiment_id: experimentId,
-          survey_type: 'intermediate',
-          responses: survey1Result
-        });
-      if (s1Error) throw s1Error;
-
-      // 5. Insertar Bloque 2
-      const block2Id = crypto.randomUUID();
-      const { error: b2Error } = await supabase
-        .from('block_results')
-        .insert({
+        }),
+        supabase.from('block_results').insert({
           id: block2Id,
           experiment_id: experimentId,
           block_number: 2,
@@ -357,11 +461,40 @@ export async function saveCompleteExperimentSession(payload: CompleteExperimentP
           mediana_latencia_ms: block2Result.metrics.mediana_latencia_ms,
           es_legitimo: b2Legitimo,
           motivo_ilegitimo: block2Result.motivo_ilegitimo || null
-        });
+        }),
+        supabase.from('survey_responses').insert({
+          experiment_id: experimentId,
+          survey_type: 'intermediate',
+          responses: survey1Result
+        }),
+        supabase.from('survey_responses').insert({
+          experiment_id: experimentId,
+          survey_type: 'final',
+          responses: survey2Result
+        }),
+        resolvePendingPromise
+      ]);
 
-      if (b2Error) throw b2Error;
+      if (b1Res.error) throw b1Res.error;
+      if (b2Res.error) throw b2Res.error;
+      if (s1Res.error) throw s1Res.error;
+      if (s2Res.error) throw s2Res.error;
 
-      // 6. Insertar respuestas de ítems del Bloque 2
+      // 3. Insertar respuestas de ítems de ambos bloques en paralelo
+      const itemsB1 = block1Result.items.map(item => ({
+        experiment_id: experimentId,
+        block_result_id: block1Id,
+        block_number: 1,
+        item_index: item.item_index,
+        image_id: item.image_id,
+        clasificacion: item.clasificacion,
+        certeza: item.certeza,
+        estrato: item.estrato,
+        decision: item.decision,
+        is_correct: item.is_correct,
+        latency_ms: item.latency_ms
+      }));
+
       const itemsB2 = block2Result.items.map(item => ({
         experiment_id: experimentId,
         block_result_id: block2Id,
@@ -375,21 +508,14 @@ export async function saveCompleteExperimentSession(payload: CompleteExperimentP
         is_correct: item.is_correct,
         latency_ms: item.latency_ms
       }));
-      const { error: items2Error } = await supabase.from('item_responses').insert(itemsB2);
-      if (items2Error) throw items2Error;
 
-      // 7. Insertar Encuesta Final (Bloque 2)
-      const { error: s2Error } = await supabase
-        .from('survey_responses')
-        .insert({
-          experiment_id: experimentId,
-          survey_type: 'final',
-          responses: survey2Result
-        });
-      if (s2Error) throw s2Error;
+      const [items1Res, items2Res] = await Promise.all([
+        supabase.from('item_responses').insert(itemsB1),
+        supabase.from('item_responses').insert(itemsB2)
+      ]);
 
-      // 8. Incrementar ÚNICAMENTE el contador de la condición del Bloque 1
-      await incrementConditionCounter(block1Condition);
+      if (items1Res.error) throw items1Res.error;
+      if (items2Res.error) throw items2Res.error;
     });
   } catch (err) {
     console.error('Error guardando experimento consolidado en Supabase:', err);
@@ -722,6 +848,7 @@ export async function fetchAllExperimentBundles(): Promise<RawExperimentBundle[]
           completed: Boolean(exp.completed),
           academic_level: exp.academic_level || 'No especificado',
           ai_experience: exp.ai_experience || 'No especificado',
+          dog_breed_knowledge: exp.dog_breed_knowledge || 'No especificado',
           es_legitimo: exp.es_legitimo ?? true,
           motivo_ilegitimo: exp.motivo_ilegitimo ?? null
         },
@@ -818,6 +945,7 @@ export async function fetchAllExperimentBundles(): Promise<RawExperimentBundle[]
       completed: Boolean(exp.completed),
       academic_level: exp.academic_level,
       ai_experience: exp.ai_experience,
+      dog_breed_knowledge: exp.dog_breed_knowledge || 'No especificado',
       es_legitimo: exp.es_legitimo,
       motivo_ilegitimo: exp.motivo_ilegitimo
     },

@@ -24,15 +24,24 @@ CREATE TABLE IF NOT EXISTS experiments (
   created_at TIMESTAMPTZ DEFAULT NOW(),
   academic_level TEXT NOT NULL,
   ai_experience TEXT NOT NULL,
+  dog_breed_knowledge TEXT NOT NULL DEFAULT 'No especificado',
   completed BOOLEAN DEFAULT FALSE,
   completed_at TIMESTAMPTZ,
   es_legitimo BOOLEAN DEFAULT TRUE,
   motivo_ilegitimo TEXT
 );
 
--- Migración segura para columnas de auditoría/calidad en experiments
+-- Migración segura para columnas de auditoría/calidad y perfilamiento en experiments
+ALTER TABLE experiments ADD COLUMN IF NOT EXISTS dog_breed_knowledge TEXT DEFAULT 'No especificado';
 ALTER TABLE experiments ADD COLUMN IF NOT EXISTS es_legitimo BOOLEAN DEFAULT TRUE;
 ALTER TABLE experiments ADD COLUMN IF NOT EXISTS motivo_ilegitimo TEXT;
+
+-- 2b. Tabla de experimentos pendientes (reserva temporal de estrato con ventana de 35 minutos)
+CREATE TABLE IF NOT EXISTS pending_experiments (
+  experiment_id UUID PRIMARY KEY,
+  condition_id TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
 -- 3. Tabla de resultados de bloques y métricas calculadas
 CREATE TABLE IF NOT EXISTS block_results (
@@ -94,6 +103,9 @@ CREATE TABLE IF NOT EXISTS survey_responses (
 CREATE INDEX IF NOT EXISTS idx_block_condition_counters_count 
   ON block_condition_counters(count);
 
+CREATE INDEX IF NOT EXISTS idx_pending_experiments_created_at
+  ON pending_experiments(created_at);
+
 CREATE INDEX IF NOT EXISTS idx_block_results_experiment_id 
   ON block_results(experiment_id);
 
@@ -129,6 +141,74 @@ BEGIN
   LIMIT 1;
 
   RETURN v_condition;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- 1b. Limpiar corridas pendientes expiradas (> 35 minutos), descontar sus estratos,
+--     asignar el estrato menos evaluado, incrementar su contador en 1 y registrar en pending_experiments
+--     (Todo en 1 sola llamada atómica RPC)
+CREATE OR REPLACE FUNCTION claim_next_condition(p_experiment_id UUID)
+RETURNS TEXT AS $$
+DECLARE
+  v_condition TEXT;
+BEGIN
+  -- 1. Eliminar corridas pendientes con más de 35 minutos de antigüedad y descontar 1 por cada una
+  WITH expired AS (
+    DELETE FROM pending_experiments
+    WHERE created_at < NOW() - INTERVAL '35 minutes'
+    RETURNING condition_id
+  ),
+  expired_counts AS (
+    SELECT condition_id, COUNT(*)::INT AS qty
+    FROM expired
+    GROUP BY condition_id
+  )
+  UPDATE block_condition_counters bcc
+  SET count = GREATEST(0, bcc.count - ec.qty),
+      updated_at = NOW()
+  FROM expired_counts ec
+  WHERE bcc.id = ec.condition_id;
+
+  -- 2. Seleccionar la condición con menor conteo actual (desempate aleatorio)
+  SELECT id INTO v_condition
+  FROM block_condition_counters
+  WHERE count = (SELECT MIN(count) FROM block_condition_counters)
+  ORDER BY random()
+  LIMIT 1;
+
+  -- 3. Incrementar inmediatamente en 1 el contador de la condición asignada
+  UPDATE block_condition_counters
+  SET count = count + 1,
+      updated_at = NOW()
+  WHERE id = v_condition;
+
+  -- 4. Registrar el ID en la tabla de pendientes
+  INSERT INTO pending_experiments (experiment_id, condition_id, created_at)
+  VALUES (p_experiment_id, v_condition, NOW())
+  ON CONFLICT (experiment_id) DO NOTHING;
+
+  RETURN v_condition;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- 1c. Resolver experimento pendiente al completarse satisfactoriamente:
+--     Elimina el ID de pending_experiments. Si ya había expirado (>35 min) y fue descontado,
+--     re-incrementa el contador para que el conteo final siga reflejando la corrida completada.
+CREATE OR REPLACE FUNCTION resolve_pending_experiment(p_experiment_id UUID, p_condition_id TEXT)
+RETURNS VOID AS $$
+DECLARE
+  v_deleted_id UUID;
+BEGIN
+  DELETE FROM pending_experiments
+  WHERE experiment_id = p_experiment_id
+  RETURNING experiment_id INTO v_deleted_id;
+
+  IF v_deleted_id IS NULL THEN
+    UPDATE block_condition_counters
+    SET count = count + 1,
+        updated_at = NOW()
+    WHERE id = p_condition_id;
+  END IF;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
@@ -205,6 +285,7 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 -- POLÍTICAS DE SEGURIDAD RLS (Row Level Security)
 -- ========================================================
 ALTER TABLE block_condition_counters ENABLE ROW LEVEL SECURITY;
+ALTER TABLE pending_experiments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE experiments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE block_results ENABLE ROW LEVEL SECURITY;
 ALTER TABLE item_responses ENABLE ROW LEVEL SECURITY;
@@ -214,6 +295,13 @@ CREATE POLICY "Allow anon select counters" ON block_condition_counters
   FOR SELECT TO anon, authenticated USING (true);
 CREATE POLICY "Allow anon update counters" ON block_condition_counters
   FOR UPDATE TO anon, authenticated USING (true) WITH CHECK (true);
+
+CREATE POLICY "Allow anon select pending" ON pending_experiments
+  FOR SELECT TO anon, authenticated USING (true);
+CREATE POLICY "Allow anon insert pending" ON pending_experiments
+  FOR INSERT TO anon, authenticated WITH CHECK (true);
+CREATE POLICY "Allow anon delete pending" ON pending_experiments
+  FOR DELETE TO anon, authenticated USING (true);
 
 CREATE POLICY "Allow anon insert experiments" ON experiments
   FOR INSERT TO anon, authenticated WITH CHECK (true);
@@ -246,6 +334,7 @@ SELECT
   e.created_at AS fecha_inicio,
   e.academic_level,
   e.ai_experience,
+  e.dog_breed_knowledge,
   e.completed,
   e.es_legitimo AS exp_es_legitimo,
   e.motivo_ilegitimo AS exp_motivo_ilegitimo,
@@ -361,6 +450,7 @@ SELECT
   e.completed,
   e.academic_level,
   e.ai_experience,
+  e.dog_breed_knowledge,
   e.es_legitimo,
   e.motivo_ilegitimo,
   CASE

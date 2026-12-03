@@ -8,6 +8,11 @@ export type AIExperience =
   | 'Básica (cursos introductorios)'
   | 'Intermedia-Avanzada (proyectos o investigación)';
 
+export type DogBreedKnowledge = 
+  | 'Apenas reconozco razas comunes'
+  | 'Reconozco varias razas habituales'
+  | 'Conozco y puedo distinguir muchas razas';
+
 export type ConditionId = 
   | 'set1_con_mapa'
   | 'set1_sin_mapa'
@@ -90,6 +95,7 @@ export interface ExperimentSession {
   experimentId: string;
   academicLevel: AcademicLevel;
   aiExperience: AIExperience;
+  dogBreedKnowledge: DogBreedKnowledge;
   block1Condition: ConditionId;
   block2Condition: ConditionId;
   block1Result?: BlockResultData;
@@ -159,6 +165,7 @@ export interface WideExperimentRow {
   completed: boolean;
   academic_level: AcademicLevel | string;
   ai_experience: AIExperience | string;
+  dog_breed_knowledge: DogBreedKnowledge | string;
   es_legitimo: boolean;
   motivo_ilegitimo: string | null;
   secuencia: ExperimentSequence;
@@ -182,6 +189,7 @@ export interface RawExperimentBundle {
     completed: boolean;
     academic_level: string;
     ai_experience: string;
+    dog_breed_knowledge: string;
     es_legitimo: boolean | null;
     motivo_ilegitimo: string | null;
   };
