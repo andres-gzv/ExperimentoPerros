@@ -23,23 +23,23 @@ const SECTION_1_QUESTIONS: QuestionDef[] = [
   {
     id: 'demanda_mental',
     emoji: '🧠',
-    text: '¿Cuánta actividad mental y perceptiva fue necesaria para realizar la tarea (por ejemplo: pensar, decidir, calcular, recordar, buscar, investigar)? ¿Fue una tarea fácil o difícil, simple o compleja?',
-    minLabel: 'Muy Bajo',
-    maxLabel: 'Muy Alto'
+    text: '¿Cuánta actividad mental y perceptiva fue necesaria para realizar la tarea (por ejemplo: pensar, decidir, calcular, recordar, buscar, investigar)?',
+    minLabel: 'Muy Poca',
+    maxLabel: 'Demasiada'
   },
   {
     id: 'demanda_fisica',
     emoji: '🏋️',
-    text: '¿Cuánta actividad física fue necesaria (por ejemplo: empujar, tirar, girar, controlar, activar)? ¿Fue una tarea fácil o difícil, lenta o rápida, relajada o cansada?',
-    minLabel: 'Muy Bajo',
-    maxLabel: 'Muy Alto'
+    text: '¿Cuánta actividad física fue necesaria (por ejemplo: empujar, tirar, girar, controlar, activar)?',
+    minLabel: 'Muy Poca',
+    maxLabel: 'Demasiada'
   },
   {
     id: 'demanda_temporal',
     emoji: '⏱️',
-    text: '¿Cuánta presión de tiempo sintió debido al ritmo o velocidad al que se sucedían las tareas o los elementos de la tarea? ¿Fue el ritmo lento y pausado o rápido y frenético?',
-    minLabel: 'Muy Bajo',
-    maxLabel: 'Muy Alto'
+    text: '¿Cuánta presión de tiempo sintió debido al ritmo o velocidad al que se sucedían las tareas o los elementos de la tarea?',
+    minLabel: 'Muy Poca',
+    maxLabel: 'Demasiada'
   }
 ];
 
@@ -47,7 +47,7 @@ const SECTION_2_QUESTIONS: QuestionDef[] = [
   {
     id: 'rendimiento',
     emoji: '🎯',
-    text: '¿Hasta qué punto cree que tuvo éxito en lograr los objetivos de la tarea establecidos por el experimentador (o por usted mismo)? ¿Qué tan satisfecho está con su desempeño?',
+    text: '¿Hasta qué punto cree que tuvo éxito en lograr los objetivos de la tarea establecidos por el experimentador?',
     minLabel: 'Muy Malo',
     maxLabel: 'Muy Bueno',
     isPerformance: true
@@ -56,24 +56,24 @@ const SECTION_2_QUESTIONS: QuestionDef[] = [
     id: 'esfuerzo',
     emoji: '⚡',
     text: '¿Cuánto tuvo que trabajar (mental y físicamente) para alcanzar su nivel de rendimiento?',
-    minLabel: 'Muy Bajo',
-    maxLabel: 'Muy Alto'
+    minLabel: 'Muy Poco',
+    maxLabel: 'Demasiado'
   },
   {
     id: 'nivel_frustracion',
     emoji: '😣',
     text: '¿Qué tan inseguro, desalentado, irritado, estresado y molesto (frente a seguro, gratificado, contento, relajado y complacido) se sintió durante la tarea?',
-    minLabel: 'Muy Bajo',
-    maxLabel: 'Muy Alto'
+    minLabel: 'Muy Poco',
+    maxLabel: 'Demasiado'
   }
 ];
 
-export const SurveyScreen: React.FC<Props> = ({ 
-  type, 
-  blockNumber, 
-  conditionId, 
-  onSubmit, 
-  isLoading = false 
+export const SurveyScreen: React.FC<Props> = ({
+  type,
+  blockNumber,
+  conditionId,
+  onSubmit,
+  isLoading = false
 }) => {
   const isIntermediate = type === 'intermediate';
   const containerRef = useRef<HTMLDivElement>(null);
@@ -149,7 +149,7 @@ export const SurveyScreen: React.FC<Props> = ({
   return (
     <div ref={containerRef} className="max-w-3xl mx-auto px-4 py-8">
       <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 overflow-hidden transition-colors">
-        
+
         {/* Encabezado */}
         <div className="px-6 sm:px-8 py-6 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -161,7 +161,7 @@ export const SurveyScreen: React.FC<Props> = ({
                 {isIntermediate ? 'Cuestionario Intermedio (Raw TLX)' : 'Cuestionario Final (Raw TLX)'}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {isIntermediate 
+                {isIntermediate
                   ? 'Evaluación de carga de trabajo tras el Bloque 1'
                   : 'Evaluación de carga de trabajo tras el Bloque 2'}
               </p>
@@ -184,7 +184,7 @@ export const SurveyScreen: React.FC<Props> = ({
 
         {/* Progreso de la sección */}
         <div className="w-full bg-slate-100 dark:bg-slate-800 h-1.5">
-          <div 
+          <div
             className="bg-blue-600 dark:bg-blue-500 h-1.5 transition-all duration-300"
             style={{ width: section === 1 ? '50%' : '100%' }}
           />
@@ -192,7 +192,7 @@ export const SurveyScreen: React.FC<Props> = ({
 
         {/* Formulario */}
         <form onSubmit={section === 1 ? handleNextSection : handleSubmit} className="p-6 sm:p-8 space-y-8">
-          
+
           <div className="space-y-8">
             {currentQuestions.map((q) => {
               const currentVal = answers[q.id];
@@ -200,13 +200,12 @@ export const SurveyScreen: React.FC<Props> = ({
               const displayVal = isAnswered ? currentVal : 50;
 
               return (
-                <div 
+                <div
                   key={q.id}
-                  className={`p-5 rounded-2xl border transition-all ${
-                    isAnswered 
-                      ? 'bg-slate-50/70 dark:bg-slate-800/60 border-slate-300 dark:border-slate-700' 
+                  className={`p-5 rounded-2xl border transition-all ${isAnswered
+                      ? 'bg-slate-50/70 dark:bg-slate-800/60 border-slate-300 dark:border-slate-700'
                       : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
-                  }`}
+                    }`}
                 >
                   {/* Pregunta con Emoji significativo (sin título textual) */}
                   <div className="flex items-start gap-3 mb-4">
@@ -299,11 +298,10 @@ export const SurveyScreen: React.FC<Props> = ({
               <button
                 type="submit"
                 disabled={!isSection1Complete}
-                className={`inline-flex items-center gap-2.5 px-7 py-3.5 rounded-xl font-bold text-sm shadow-md transition-all ${
-                  isSection1Complete
+                className={`inline-flex items-center gap-2.5 px-7 py-3.5 rounded-xl font-bold text-sm shadow-md transition-all ${isSection1Complete
                     ? 'bg-blue-900 hover:bg-blue-800 dark:bg-blue-800 dark:hover:bg-blue-700 text-white cursor-pointer active:scale-[0.99]'
                     : 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-600 cursor-not-allowed shadow-none'
-                }`}
+                  }`}
               >
                 <span>Continuar a la siguiente sección</span>
                 <ArrowRight className="w-4 h-4" />
@@ -312,17 +310,16 @@ export const SurveyScreen: React.FC<Props> = ({
               <button
                 type="submit"
                 disabled={!isSection2Complete || isLoading}
-                className={`inline-flex items-center gap-2.5 px-8 py-3.5 rounded-xl font-bold text-sm shadow-md transition-all ${
-                  isSection2Complete && !isLoading
+                className={`inline-flex items-center gap-2.5 px-8 py-3.5 rounded-xl font-bold text-sm shadow-md transition-all ${isSection2Complete && !isLoading
                     ? 'bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white cursor-pointer active:scale-[0.99]'
                     : 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-600 cursor-not-allowed shadow-none'
-                }`}
+                  }`}
               >
                 <span>
-                  {isLoading 
-                    ? 'Guardando...' 
-                    : isIntermediate 
-                      ? 'Comenzar segundo bloque' 
+                  {isLoading
+                    ? 'Guardando...'
+                    : isIntermediate
+                      ? 'Comenzar segundo bloque'
                       : 'Finalizar estudio'}
                 </span>
                 <ArrowRight className="w-4 h-4" />
