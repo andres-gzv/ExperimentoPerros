@@ -25,7 +25,6 @@ const PNG_REFERENCE_BREEDS = new Set([
   'Blenheim Spaniel',
   'Cairn Terrier',
   'Cocker Spaniel',
-  'Dhole',
   'Sabueso de San Huberto'
 ]);
 
