@@ -31,7 +31,7 @@ export const WelcomeScreen: React.FC<Props> = ({ onEnter }) => {
             <div className="bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 rounded-xl p-4 text-center">
               <Clock className="w-6 h-6 text-blue-700 dark:text-blue-400 mx-auto mb-2" />
               <div className="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider font-medium">Duración</div>
-              <div className="text-sm font-semibold text-slate-800 dark:text-slate-100 mt-1">12 – 18 minutos</div>
+              <div className="text-sm font-semibold text-slate-800 dark:text-slate-100 mt-1">7 – 15 minutos</div>
             </div>
 
             <div className="bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 rounded-xl p-4 text-center">
