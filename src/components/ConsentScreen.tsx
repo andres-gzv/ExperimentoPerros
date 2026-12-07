@@ -33,7 +33,7 @@ export const ConsentScreen: React.FC<Props> = ({ onContinue }) => {
               ¿En qué consiste?
             </p>
             <p>
-              Evaluarás 60 imágenes (divididas en dos bloques) para decidir si aceptas o rechazas la predicción entregada por el sistema. La actividad toma entre 12 y 18 minutos.
+              Evaluarás 60 imágenes (divididas en dos bloques) para decidir si aceptas o rechazas la predicción entregada por el sistema. La actividad toma entre 7 y 15 minutos.
             </p>
 
             <ul className="list-disc pl-5 space-y-2 pt-2 text-slate-700 dark:text-slate-300">
