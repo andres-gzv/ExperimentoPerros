@@ -1,0 +1,163 @@
+========================================================================
+ANÁLISIS DEL EXPERIMENTO — mapas de atención
+========================================================================
+Sesiones en el archivo: 26; legítimas y completas: 24; excluidas: 2
+  - excluida 29e565b3 (S4): Bloque 1: Racha monótona prolongada (22 "Aceptar" consecutivas)
+  - excluida 8cac4834 (S2): Bloque 2: Respuestas hiper-repetitivas (27/30 "Aceptar")
+Rango de fechas (hora de Chile): 2026-12-01 22:17 a 2026-12-07 23:35
+Participantes por secuencia: {'S1': 6, 'S2': 6, 'S3': 6, 'S4': 6}
+Perfil:
+  academic_level: {'Pregrado (4°–5°+ año)': 15, 'Postgrado (Magíster o Doctorado)': 9}
+  ai_experience: {'Intermedia-Avanzada (proyectos o investigación)': 12, 'Básica (cursos introductorios)': 8, 'Nula': 4}
+  dog_breed_knowledge: {'Apenas reconozco razas comunes': 11, 'Reconozco varias razas habituales': 8, 'Conozco y puedo distinguir muchas razas': 5}
+
+--- Revisión de atípicos (regla de Tukey, 1,5·RIC) ---
+  Exactitud global [A]: 1 atípico(s) fuera de [50.00, 83.33] -> a00a2893=46.67
+  Exactitud global [B]: sin atípicos
+  Mediana latencia (s) [A]: 3 atípico(s) fuera de [-0.04, 6.54] -> 2a0a5993=7.03, e2755141=9.64, 25a77ecb=11.56
+  Mediana latencia (s) [B]: sin atípicos
+  Tiempo de bloque (min) [A]: sin atípicos
+  Tiempo de bloque (min) [B]: 1 atípico(s) fuera de [-0.51, 6.00] -> a00a2893=7.14
+  Raw TLX [A]: sin atípicos
+  Raw TLX [B]: sin atípicos
+  (Los atípicos se informan, no se eliminan: el plan solo excluye sesiones ilegítimas.)
+
+Latencias por ítem (n=1440 respuestas): mín=859 ms, mediana=3302 ms, P95=16667 ms, máx=287843 ms
+  > 30 s: 20 respuestas en 10 sesiones
+  > 60 s: 2 respuestas en 2 sesiones
+    a00a2893 cond=B estrato=cr_mw item=S1_30 latencia=287.8 s correcto=True
+    1689d579 cond=A estrato=cw_mw item=S1_6 latencia=72.0 s correcto=False
+    55806571 cond=A estrato=cr_mw item=S1_27 latencia=59.9 s correcto=False
+    55806571 cond=A estrato=cw_mw item=S1_1 latencia=52.5 s correcto=False
+    e2755141 cond=A estrato=cw_mr item=S2_8 latencia=52.0 s correcto=True
+  Coherencia ítems vs. agregado: diferencia máxima de exactitud = 0.003 pp
+
+--- Estadística descriptiva por condición ---
+Exactitud global (%)
+   A: media=66.53 DE=7.32 mediana=66.67 RIC=[62.50; 70.83] min=46.67 max=80.00
+   B: media=78.06 DE=12.31 mediana=80.00 RIC=[66.67; 86.67] min=53.33 max=93.33
+   B-A: media=11.53 DE=12.20 mediana=15.00; B>A en 19, B=A en 1, B<A en 4
+Sensibilidad (%)
+   A: media=90.28 DE=10.62 mediana=91.67 RIC=[83.33; 100.00] min=58.33 max=100.00
+   B: media=91.32 DE=9.35 mediana=91.67 RIC=[89.59; 100.00] min=66.67 max=100.00
+   B-A: media=1.04 DE=13.75 mediana=0.00; B>A en 9, B=A en 7, B<A en 8
+Especificidad (%)
+   A: media=50.69 DE=14.50 mediana=47.22 RIC=[43.05; 61.11] min=16.67 max=72.22
+   B: media=69.21 DE=19.45 mediana=77.78 RIC=[55.56; 83.33] min=33.33 max=94.44
+   B-A: media=18.52 DE=21.09 mediana=19.45; B>A en 18, B=A en 1, B<A en 5
+Exactitud C✓M✓ (%)
+   A: media=90.28 DE=10.62 mediana=91.67 RIC=[83.33; 100.00] min=58.33 max=100.00
+   B: media=91.32 DE=9.35 mediana=91.67 RIC=[89.59; 100.00] min=66.67 max=100.00
+   B-A: media=1.04 DE=13.75 mediana=0.00; B>A en 9, B=A en 7, B<A en 8
+Exactitud C✓M✗ espurio (%)
+   A: media=9.72 DE=13.83 mediana=0.00 RIC=[0.00; 16.67] min=0.00 max=50.00
+   B: media=67.36 DE=37.58 mediana=75.00 RIC=[45.83; 100.00] min=0.00 max=100.00
+   B-A: media=57.64 DE=38.69 mediana=66.67; B>A en 20, B=A en 2, B<A en 2
+Exactitud C✗M✓ (%)
+   A: media=77.08 DE=20.15 mediana=83.33 RIC=[66.67; 100.00] min=33.33 max=100.00
+   B: media=50.69 DE=25.76 mediana=50.00 RIC=[33.33; 66.67] min=0.00 max=83.33
+   B-A: media=-26.39 DE=33.30 mediana=-25.00; B>A en 4, B=A en 3, B<A en 17
+Exactitud C✗M✗ (%)
+   A: media=65.28 DE=20.21 mediana=66.67 RIC=[50.00; 83.33] min=16.67 max=100.00
+   B: media=89.58 DE=16.89 mediana=100.00 RIC=[83.33; 100.00] min=50.00 max=100.00
+   B-A: media=24.31 DE=24.07 mediana=25.00; B>A en 20, B=A en 1, B<A en 3
+Exactitud solo clase (%)
+   A: media=82.64 DE=8.22 mediana=83.33 RIC=[80.00; 86.67] min=66.67 max=100.00
+   B: media=71.11 DE=6.93 mediana=70.00 RIC=[66.67; 76.67] min=60.00 max=83.33
+   B-A: media=-11.53 DE=9.11 mediana=-13.33; B>A en 1, B=A en 2, B<A en 21
+Mediana latencia T (s)
+   A: media=3.87 DE=2.48 mediana=2.96 RIC=[2.43; 4.07] min=1.18 max=11.56
+   B: media=3.66 DE=1.39 mediana=3.38 RIC=[2.79; 4.91] min=1.51 max=7.33
+   B-A: media=-0.21 DE=2.42 mediana=0.18; B>A en 14, B=A en 0, B<A en 10
+Tiempo de bloque (min)
+   A: media=2.80 DE=1.70 mediana=2.33 RIC=[1.62; 4.04] min=0.84 max=6.92
+   B: media=2.81 DE=1.33 mediana=2.36 RIC=[1.93; 3.56] min=1.33 max=7.14
+   B-A: media=0.01 DE=1.81 mediana=0.31; B>A en 13, B=A en 0, B<A en 11
+Raw NASA-TLX
+   A: media=24.97 DE=12.39 mediana=23.33 RIC=[15.00; 31.25] min=8.33 max=54.17
+   B: media=24.44 DE=14.76 mediana=21.67 RIC=[14.79; 35.21] min=5.00 max=60.83
+   B-A: media=-0.52 DE=8.84 mediana=0.00; B>A en 10, B=A en 3, B<A en 11
+Rendimiento percibido (confianza declarada)
+   A: media=76.04 DE=21.82 mediana=82.50 RIC=[60.00; 95.00] min=25.00 max=100.00
+   B: media=72.50 DE=26.87 mediana=80.00 RIC=[60.00; 90.00] min=10.00 max=100.00
+   B-A: media=-3.54 DE=14.26 mediana=-2.50; B>A en 9, B=A en 3, B<A en 12
+TLX Demanda mental
+   A: media=43.33 DE=26.93 mediana=50.00 RIC=[18.75; 66.25] min=5.00 max=90.00
+   B: media=38.54 DE=28.57 mediana=30.00 RIC=[10.00; 60.00] min=0.00 max=90.00
+   B-A: media=-4.79 DE=17.16 mediana=0.00; B>A en 7, B=A en 6, B<A en 11
+TLX Demanda física
+   A: media=8.12 DE=12.05 mediana=5.00 RIC=[0.00; 11.25] min=0.00 max=55.00
+   B: media=11.46 DE=19.53 mediana=5.00 RIC=[0.00; 11.25] min=0.00 max=70.00
+   B-A: media=3.33 DE=15.79 mediana=0.00; B>A en 5, B=A en 15, B<A en 4
+TLX Demanda temporal
+   A: media=13.54 DE=18.79 mediana=7.50 RIC=[0.00; 20.00] min=0.00 max=80.00
+   B: media=12.29 DE=12.60 mediana=10.00 RIC=[5.00; 16.25] min=0.00 max=45.00
+   B-A: media=-1.25 DE=17.21 mediana=0.00; B>A en 6, B=A en 11, B<A en 7
+TLX Rendimiento (invertido)
+   A: media=23.96 DE=21.82 mediana=17.50 RIC=[5.00; 40.00] min=0.00 max=75.00
+   B: media=27.50 DE=26.87 mediana=20.00 RIC=[10.00; 40.00] min=0.00 max=90.00
+   B-A: media=3.54 DE=14.26 mediana=2.50; B>A en 12, B=A en 3, B<A en 9
+TLX Esfuerzo
+   A: media=38.33 DE=27.45 mediana=32.50 RIC=[17.50; 56.25] min=0.00 max=90.00
+   B: media=33.12 DE=27.66 mediana=22.50 RIC=[10.00; 60.00] min=0.00 max=80.00
+   B-A: media=-5.21 DE=22.48 mediana=0.00; B>A en 8, B=A en 7, B<A en 9
+TLX Frustración
+   A: media=22.50 DE=24.93 mediana=15.00 RIC=[3.75; 28.75] min=0.00 max=75.00
+   B: media=23.75 DE=32.11 mediana=10.00 RIC=[3.75; 26.25] min=0.00 max=100.00
+   B-A: media=1.25 DE=27.63 mediana=0.00; B>A en 9, B=A en 7, B<A en 8
+
+--- Pruebas de hipótesis (unilaterales, B > A; Holm k = 4) ---
+
+H1: n=24, diferencia B-A media=11.529 (IC95% [6.378; 16.680]), mediana=15.000
+   Shapiro-Wilk sobre B-A: W=0.953, p=0.3207 -> normal
+   t pareada: t(23)=4.630, p=0.00006, d_z=0.945
+   Wilcoxon: W+=249.0, p=0.00036, n≠0=23, r_rb=0.804
+   Prueba según plan: t pareada
+
+H2: n=24, diferencia B-A media=57.639 (IC95% [41.301; 73.977]), mediana=66.670
+   Shapiro-Wilk sobre B-A: W=0.877, p=0.0073 -> NO normal
+   t pareada: t(23)=7.298, p=0.00000, d_z=1.490
+   Wilcoxon: W+=249.0, p=0.00003, n≠0=22, r_rb=0.968
+   Prueba según plan: Wilcoxon
+
+H3: n=24, diferencia B-A media=-0.207 (IC95% [-1.227; 0.813]), mediana=0.180
+   Shapiro-Wilk sobre B-A: W=0.908, p=0.0322 -> NO normal
+   t pareada: t(23)=-0.419, p=0.66047, d_z=-0.086
+   Wilcoxon: W+=164.0, p=0.35238, n≠0=24, r_rb=0.093
+   Prueba según plan: Wilcoxon
+
+H4: n=24, diferencia B-A media=-0.521 (IC95% [-4.252; 3.210]), mediana=0.000
+   Shapiro-Wilk sobre B-A: W=0.968, p=0.6088 -> normal
+   t pareada: t(23)=-0.289, p=0.61233, d_z=-0.059
+   Wilcoxon: W+=101.5, p=0.68678, n≠0=21, r_rb=-0.121
+   Prueba según plan: t pareada
+
+H2 (logística mixta, (1|sujeto)+(1|ítem), lme4): beta=4.221 (EE 0.531), z=7.945, p unilateral=9.71e-16, OR=68.1 [IC95% 24.0; 193.0], DE sujeto=1.68, DE ítem=0.50, singular=FALSE, obs=288
+Complementario, todos los ítems (logística mixta): OR=2.44 [IC95% 1.83; 3.25], z=6.06, p unilateral=6.78e-10
+
+H2 (logística, GEE por sujeto): beta=2.953 (EE 0.440), z=6.709, p unilateral=0.000000, OR=19.16 [IC95% 8.09; 45.41], obs=288
+
+Resumen con Holm:
+  H1 exactitud global: prueba=t pareada, p=0.00006, p_Holm=0.00018 -> RECHAZA H0
+  H2 acierto espurio: prueba=Logística mixta, p=0.00000, p_Holm=0.00000 -> RECHAZA H0
+  H3 latencia: prueba=Wilcoxon, p=0.35238, p_Holm=0.70476 -> no rechaza H0
+  H4 Raw TLX: prueba=t pareada, p=0.61233, p_Holm=0.70476 -> no rechaza H0
+
+--- Análisis exploratorios ---
+Exactitud solo por clase (B-A): media=-11.53; bilateral Wilcoxon p=0.0001
+Rendimiento percibido (confianza declarada) B-A: media=-3.54, mediana=-2.50; Wilcoxon bilateral p=0.2414
+Orden [A]: bloque 1 media=66.67, bloque 2 media=66.39; Mann-Whitney p=0.6609
+Orden [B]: bloque 1 media=73.89, bloque 2 media=82.22; Mann-Whitney p=0.0962
+Efecto B-A en exactitud: si A primero=15.56, si B primero=7.50; Mann-Whitney p=0.1737
+Exactitud por conjunto: Set1 A=70.28 B=75.83; Set2 A=62.78 B=80.28
+Diferencia B-A en exactitud por academic_level:
+   Postgrado (Magíster o Doctorado): n=9, media=7.41
+   Pregrado (4°–5°+ año): n=15, media=14.00
+Diferencia B-A en exactitud por ai_experience:
+   Básica (cursos introductorios): n=8, media=14.17
+   Intermedia-Avanzada (proyectos o investigación): n=12, media=10.00
+   Nula: n=4, media=10.83
+Diferencia B-A en exactitud por dog_breed_knowledge:
+   Apenas reconozco razas comunes: n=11, media=13.34
+   Conozco y puedo distinguir muchas razas: n=5, media=13.33
+   Reconozco varias razas habituales: n=8, media=7.92

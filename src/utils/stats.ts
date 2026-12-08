@@ -32,7 +32,7 @@ export interface PairedTestResult {
 }
 
 export interface HolmHypothesisResult {
-  id: 'H1' | 'H2' | 'H3';
+  id: 'H1' | 'H2' | 'H3' | 'H4';
   label: string;
   metricKey: string;
   direction: 'greater' | 'less' | 'two-sided';

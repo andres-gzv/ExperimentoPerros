@@ -226,9 +226,28 @@ function escapeCsvCell(value: unknown): string {
 }
 
 /**
+ * Resumen confirmatorio de una hipótesis para exportación (ej. H4 en CSV ancho).
+ */
+export interface HypothesisCsvSummary {
+  id: 'H1' | 'H2' | 'H3' | 'H4';
+  n: number;
+  tStat: number | null;
+  rawPT: number | null;
+  holmPT: number | null;
+  significantT: boolean;
+  wilcoxonW: number | null;
+  rawPW: number | null;
+  holmPW: number | null;
+  significantWilcoxon: boolean;
+}
+
+/**
  * Convierte las filas consolidadas en formato ancho a CSV listo para R, Python, SPSS o JASP.
  */
-export function exportWideRowsToCsv(rows: WideExperimentRow[]): string {
+export function exportWideRowsToCsv(
+  rows: WideExperimentRow[],
+  h4Summary?: HypothesisCsvSummary
+): string {
   const headers: string[] = [
     'experiment_id',
     'created_at',
@@ -327,7 +346,17 @@ export function exportWideRowsToCsv(rows: WideExperimentRow[]): string {
     'diff_con_vs_sin_demanda_temporal',
     'diff_con_vs_sin_rendimiento_invertido',
     'diff_con_vs_sin_esfuerzo',
-    'diff_con_vs_sin_nivel_frustracion'
+    'diff_con_vs_sin_nivel_frustracion',
+    // Resumen confirmatorio H4 (Raw NASA-TLX, Holm k=4, alpha=0.05)
+    'h4_tlx_n',
+    'h4_tlx_t_stat',
+    'h4_tlx_t_p_raw',
+    'h4_tlx_t_p_holm_k4',
+    'h4_tlx_t_sig_alpha005',
+    'h4_tlx_wilcoxon_w',
+    'h4_tlx_wilcoxon_p_raw',
+    'h4_tlx_wilcoxon_p_holm_k4',
+    'h4_tlx_wilcoxon_sig_alpha005'
   ];
 
   const lines = [headers.join(',')];
@@ -431,7 +460,17 @@ export function exportWideRowsToCsv(rows: WideExperimentRow[]): string {
       d.delta_demanda_temporal,
       d.delta_rendimiento_invertido,
       d.delta_esfuerzo,
-      d.delta_nivel_frustracion
+      d.delta_nivel_frustracion,
+      // H4 confirmatoria (Holm k=4)
+      h4Summary?.n,
+      h4Summary?.tStat,
+      h4Summary?.rawPT,
+      h4Summary?.holmPT,
+      h4Summary ? h4Summary.significantT : undefined,
+      h4Summary?.wilcoxonW,
+      h4Summary?.rawPW,
+      h4Summary?.holmPW,
+      h4Summary ? h4Summary.significantWilcoxon : undefined
     ];
 
     lines.push(values.map(escapeCsvCell).join(','));
